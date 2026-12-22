@@ -44,9 +44,9 @@ export const projects: Project[] = [
     title: 'E-commerce backend',
     summary: 'An API for a marketplace where every shop runs its own products and discounts.',
     detail:
-      'Each product type registers its own class, so a new type needs no change to the old ones. A companion worker sends failed messages to a dead-letter queue. Checkout is still in progress.',
-    stack: ['Node.js', 'Express', 'MongoDB', 'RabbitMQ'],
-    // TODO: add the code link once the database password is out of the repository
+      'Stock, discounts and the order change in one transaction, so two buyers never get the same last item. The tests race eight buyers for three items against a real MongoDB.',
+    stack: ['Node.js', 'Express', 'MongoDB'],
+    links: [{ label: 'Code', href: 'https://github.com/hoanggghck/E-commerce-Backend-Application' }],
   },
   {
     id: 'game',
