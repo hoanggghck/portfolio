@@ -13,5 +13,8 @@ export const discipleLines = {
     'I carry his CV in this scroll.',
     'Scroll fast and I’ll take the sword.',
     'Stop for a while and I’ll meditate.',
+    'Tread softly, the deer are shy.',
+    'Tap the river and the koi will come.',
+    'At night, tap the sky and a lantern goes up.',
   ],
 }

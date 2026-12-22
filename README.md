@@ -22,7 +22,7 @@ Everything is in `app/content/`:
 | File | Content |
 |---|---|
 | `profile.ts` | Name, introduction, email, links |
-| `projects.ts` | Projects. `href` and `image` are optional |
+| `projects.ts` | Projects. `href`, `links` and `image` are optional |
 | `skills.ts` | Skills. `usedIn` holds project `id`s |
 | `experience.ts` | Work history |
 | `disciple.ts` | What the disciple says |
@@ -51,6 +51,8 @@ app/
     world.ts               places hills, trees, rocks, waterfall and village
     painter.ts             draws each frame
     plants.ts landmarks.ts shapes.ts particles.ts
+    wind.ts                gusts that bend the trees and carry the petals
+    wildlife.ts            runs everything alive: deer.ts butterflies.ts river.ts wishes.ts
 ```
 
 ## How the disciple behaves
@@ -70,6 +72,19 @@ The page is his world. He has a place on it, not a place on the screen, so he st
 | Clicks open ground | Comes over and sweeps up the petals |
 
 With `prefers-reduced-motion` he simply stands in the current section.
+
+## What else is alive
+
+| Visitor | Painting |
+|---|---|
+| Comes close to a deer | It looks up, then leaps away |
+| Rests the pointer near butterflies | They circle it, and scatter when it moves |
+| Taps the river | Ripples spread and the koi swim over |
+| Taps the night sky | A paper lantern rises |
+
+A gust of wind crosses the page every 15 seconds. To add an animal, write a `Creature` and list it in `createWildlife` in `scenery/wildlife.ts`.
+
+With `prefers-reduced-motion` the animals are drawn but stand still.
 
 ## Quick changes
 

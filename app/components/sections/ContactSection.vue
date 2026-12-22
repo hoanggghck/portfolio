@@ -24,6 +24,7 @@ defineProps<{ profile: Profile }>()
   align-items: flex-start;
   padding-block: 17rem 58svh;
   color: var(--color-moon);
+  --brush: var(--color-lantern);
 }
 
 @media (min-width: 64rem) {

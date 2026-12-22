@@ -1,6 +1,7 @@
 import { drawCrane, drawLantern, drawWaterfall } from './landmarks'
 import { clamp } from './math'
 import type { Pointer } from './particles'
+import { drawWind, gustAt } from './wind'
 import type { Cloud, World } from './world'
 
 const CLOUD_REACH = 210
@@ -173,7 +174,7 @@ export function paintWorld(ctx: CanvasRenderingContext2D, world: World, frame: F
       if (y - footY > viewport || y + 10 < 0) continue
       ctx.save()
       ctx.translate(prop.x, y)
-      if (prop.sway) ctx.transform(1, 0, Math.sin(time * 1.1 + prop.phase) * prop.sway, 1, 0, 0)
+      if (prop.sway) ctx.transform(1, 0, Math.sin(time * 1.1 + prop.phase) * prop.sway - gustAt(time, prop.x) * prop.sway * 5, 1, 0, 0)
       if (prop.flip) ctx.scale(-1, 1)
       ctx.drawImage(prop.sprite.image, -w / 2, -footY, w, h)
       ctx.restore()
@@ -216,4 +217,6 @@ export function paintWorld(ctx: CanvasRenderingContext2D, world: World, frame: F
       drawLantern(ctx, world.gate.x + side * 88 * scale + swing, gateY - 108 * scale, 11 * scale, clamp(0.85 + Math.sin(time * 4 + side) * 0.1, 0, 1))
     }
   }
+
+  drawWind(ctx, width, viewport, time)
 }
