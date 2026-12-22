@@ -2,14 +2,6 @@ import type { Project } from '~/types/content'
 
 export const projects: Project[] = [
   {
-    id: 'salon',
-    title: 'Salon platform',
-    summary: 'Booking, staff and HR in one product for salon chains in Korea.',
-    detail:
-      'We are moving a large Vue 2 codebase to Vue 3 while salons keep using it every day.',
-    stack: ['Vue 3', 'TanStack', 'Tailwind CSS'],
-  },
-  {
     id: 'monorepo',
     title: 'TechCorp monorepo',
     summary: 'Four apps for one company, built from the same shared packages.',
