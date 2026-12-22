@@ -106,9 +106,11 @@ export function useStage(refs: StageRefs) {
     const density = Math.min(window.devicePixelRatio || 1, 2)
     canvas.width = Math.round(layout.width * density)
     canvas.height = Math.round(layout.viewport * density)
+    world?.strips.clear()
     world = buildWorld(ctx, layout)
     land = surveyLand(world, scaleOf(world))
     wildlife = createWildlife(world, land)
+    refs.actor()?.style.setProperty('--bubble-scale', String(1 / scaleOf(world)))
     particles = createParticles(layout.width, layout.viewport, layout.compact ? 14 : 30)
     lastScroll = window.scrollY
     disciple ??= createDisciple({ x: 0, y: 0 })
@@ -152,7 +154,6 @@ export function useStage(refs: StageRefs) {
     const scale = scaleOf(w)
     actor.style.transform = `translate3d(${(s.x - 70).toFixed(1)}px, ${(s.y - scroll - 158).toFixed(1)}px, 0) scale(${scale})`
     actor.style.visibility = 'visible'
-    actor.style.setProperty('--bubble-scale', String(1 / scale))
     if (!line.value) return
     const side = freeSide(w, s)
     if (side || isAnswer) bubbleSide.value = side ?? (s.x > w.layout.width / 2 ? 'left' : 'right')
@@ -308,6 +309,7 @@ export function useStage(refs: StageRefs) {
     window.clearTimeout(rebuildTimer)
     window.clearTimeout(greetTimer)
     observer?.disconnect()
+    world?.strips.clear()
     motionQuery?.removeEventListener('change', requestFrame)
     window.removeEventListener('resize', scheduleRebuild)
     window.removeEventListener('scroll', requestFrame)

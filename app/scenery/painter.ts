@@ -2,7 +2,7 @@ import { drawCrane, drawLantern, drawWaterfall } from './landmarks'
 import { clamp } from './math'
 import type { Pointer } from './particles'
 import { drawWind, gustAt } from './wind'
-import type { Cloud, World } from './world'
+import type { Cloud, Hill, World } from './world'
 
 const CLOUD_REACH = 210
 
@@ -46,23 +46,21 @@ function drawSun(ctx: CanvasRenderingContext2D, x: number, y: number, radius: nu
 function drawHero(ctx: CanvasRenderingContext2D, world: World, frame: Frame) {
   const { width, viewport, compact } = world.layout
   const { scroll, time } = frame
+  const { ridges, strips } = world
   const sky = ctx.createLinearGradient(0, 0, 0, viewport * 0.8)
   sky.addColorStop(0, '#bfe0e6')
   sky.addColorStop(0.5, '#e9ece0')
   sky.addColorStop(1, '#fbdcc6')
   ctx.fillStyle = sky
-  ctx.fillRect(0, 0, width, viewport)
+  ctx.fillRect(0, 0, width, Math.min(viewport, ridges[0]!.low + 40))
 
   // Phones have text at the top, so there the sun rises between the ridges
   if (!compact) drawSun(ctx, width * 0.575, viewport * 0.24 - scroll * 0.18, 58)
 
-  world.ridges.forEach((ridge, i) => {
+  ridges.forEach((ridge, i) => {
     if (compact && i === 2) drawSun(ctx, width * 0.86, world.trail.startY - 128 - scroll * 0.5, 32)
-    ctx.save()
-    ctx.translate(0, -scroll * ridge.depth)
-    ctx.fillStyle = ridge.fill
-    ctx.fill(ridge.shape)
-    ctx.restore()
+    const next = ridges[i + 1]
+    strips.draw(ctx, ridge.strip, -scroll * ridge.depth, next ? next.low - scroll * next.depth + 2 : world.hills[0]!.low - scroll + 2)
     for (let c = i; c < world.heroClouds.length; c += 4) {
       const cloud = world.heroClouds[c]!
       drawCloud(ctx, cloud, cloud.y - scroll * (ridge.depth + 0.1), width, frame)
@@ -144,27 +142,23 @@ function drawRiver(ctx: CanvasRenderingContext2D, world: World, frame: Frame) {
 }
 
 export function paintWorld(ctx: CanvasRenderingContext2D, world: World, frame: Frame) {
-  const { width, viewport, compact } = world.layout
+  const { width, viewport } = world.layout
   const { scroll, time } = frame
   const middle = scroll + viewport / 2
+  const { strips } = world
+  const shiftOf = (hill: Hill) => (hill.y - middle) * (hill.depth - 1) - scroll
 
-  if (scroll < viewport * 1.3) drawHero(ctx, world, frame)
+  // Past its lowest point, the first hill covers the whole sky
+  if (scroll < world.hills[0]!.low + 2) drawHero(ctx, world, frame)
 
   for (const [i, hill] of world.hills.entries()) {
-    const shift = (hill.y - middle) * (hill.depth - 1) - scroll
+    const shift = shiftOf(hill)
     const next = world.hills[i + 1]
     // Skip hills that are off screen or fully covered by the next one
     if (hill.top + shift > viewport + 20) break
     if (next && next.y + 160 - scroll < 0) continue
 
-    ctx.save()
-    ctx.translate(0, shift)
-    ctx.fillStyle = hill.fill
-    ctx.fill(hill.shape)
-    ctx.strokeStyle = hill.lineColor
-    ctx.lineWidth = 1.5
-    ctx.stroke(hill.lines)
-    ctx.restore()
+    strips.draw(ctx, hill.strip, shift, next && next.low + shiftOf(next) + 2)
 
     for (const prop of hill.props) {
       const w = prop.sprite.width * prop.scale
@@ -193,20 +187,7 @@ export function paintWorld(ctx: CanvasRenderingContext2D, world: World, frame: F
 
   drawRiver(ctx, world, frame)
 
-  const { trail } = world
-  ctx.save()
-  ctx.translate(0, -scroll)
-  ctx.lineJoin = 'round'
-  ctx.lineCap = 'round'
-  ctx.strokeStyle = world.trailEdge
-  ctx.lineWidth = trail.width + (compact ? 4 : 7)
-  ctx.stroke(trail.path)
-  ctx.strokeStyle = world.trailFill
-  ctx.lineWidth = trail.width
-  ctx.stroke(trail.path)
-  ctx.fillStyle = world.slabFill
-  ctx.fill(trail.slabs)
-  ctx.restore()
+  for (const strip of world.trailStrips) strips.draw(ctx, strip, -scroll)
 
   const gateY = world.gate.y - scroll
   if (gateY - 200 < viewport) {
@@ -219,4 +200,5 @@ export function paintWorld(ctx: CanvasRenderingContext2D, world: World, frame: F
   }
 
   drawWind(ctx, width, viewport, time)
+  strips.sweep()
 }
