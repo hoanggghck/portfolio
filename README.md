@@ -50,6 +50,7 @@ app/
     trail.ts               the stone path (scenery only)
     world.ts               places hills, trees, rocks, waterfall and village
     painter.ts             draws each frame
+    strips.ts              keeps hills, ridges and trail as images, so a frame only copies them
     plants.ts landmarks.ts shapes.ts particles.ts
     wind.ts                gusts that bend the trees and carry the petals
     wildlife.ts            runs everything alive: deer.ts butterflies.ts river.ts wishes.ts

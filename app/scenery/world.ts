@@ -4,6 +4,7 @@ import { between, clamp, createNoise, createRng, lerp, smoothstep } from './math
 import { css, mix, toneAt, TONES, type Tone, type ToneStop } from './palette'
 import { createPlantLibrary, PLANT_FOOT, type PlantKind } from './plants'
 import { bake, lobes, type Sprite } from './shapes'
+import { createStripCache, type Strip, type StripCache } from './strips'
 import { buildTrail, type Trail } from './trail'
 
 /** Something standing on a hill. x and y are the point where it touches the ground. */
@@ -34,18 +35,18 @@ export interface Hill {
   y: number
   /** Below 1 the hill moves a little slower than the page */
   depth: number
+  /** Highest and lowest point of the crest */
   top: number
-  shape: Path2D
-  lines: Path2D
-  fill: CanvasGradient
-  lineColor: string
+  low: number
+  strip: Strip
   props: Prop[]
   clouds: Cloud[]
 }
 
 export interface Ridge {
-  shape: Path2D
-  fill: CanvasGradient
+  /** Lowest point of the crest */
+  low: number
+  strip: Strip
   depth: number
 }
 
@@ -62,12 +63,13 @@ export interface World {
   river: { top: number }
   /** Drawn after the trail, so the trail runs under its roof */
   gate: { x: number; y: number; sprite: Sprite; scale: number }
-  trailFill: CanvasGradient
-  trailEdge: CanvasGradient
-  slabFill: CanvasGradient
+  /** The trail in pieces, from top to bottom */
+  trailStrips: Strip[]
+  strips: StripCache
 }
 
-const HILL_DEPTH = 900
+const MIN_DEPTH = 0.94
+const TRAIL_PIECE = 480
 const EDGE = 60
 
 function buildStops(layout: PageLayout): ToneStop[] {
@@ -165,13 +167,15 @@ export function buildWorld(ctx: CanvasRenderingContext2D, layout: PageLayout): W
     const shape = new Path2D()
     const lines = new Path2D()
     let top = Infinity
-    shape.moveTo(-EDGE, y + HILL_DEPTH)
+    let low = -Infinity
+    shape.moveTo(-EDGE, height + viewport)
     for (let x = -EDGE; x <= width + EDGE; x += 14) {
       const cy = crest(x)
       top = Math.min(top, cy)
+      low = Math.max(low, cy)
       shape.lineTo(x, cy)
     }
-    shape.lineTo(width + EDGE, y + HILL_DEPTH)
+    shape.lineTo(width + EDGE, height + viewport)
     shape.closePath()
     for (const [n, offset] of [9, 23, 43, 70].entries()) {
       let drawing = false
@@ -191,7 +195,7 @@ export function buildWorld(ctx: CanvasRenderingContext2D, layout: PageLayout): W
     fill.addColorStop(1, css(fadeTone.fade))
 
     const props: Prop[] = []
-    const depth = isSummit || isFoot ? 1 : between(rng, 0.94, 1)
+    const depth = isSummit || isFoot ? 1 : between(rng, MIN_DEPTH, 1)
 
     const isFree = (x: number, footY: number, w: number, h: number) => {
       if (hitsText(layout, x - w / 2, footY - h, x + w / 2, footY + 6, compact ? 8 : 26)) return false
@@ -243,8 +247,24 @@ export function buildWorld(ctx: CanvasRenderingContext2D, layout: PageLayout): W
     const clouds = Array.from({ length: isFoot ? 0 : compact ? 2 : 3 }, () =>
       makeCloud(between(rng, 0, width), y + spacing * between(rng, 0.55, 0.95), between(rng, 0.7, 1.4) * (compact ? 0.62 : 1), tone.cloudAlpha * between(rng, 0.5, 0.9)),
     )
-    hills.push({ y, depth, top, shape, lines, fill, lineColor: css(tone.line, 0.3), props, clouds })
+    const strip: Strip = {
+      x: 0,
+      y: Math.floor(top) - 2,
+      width,
+      height: 0,
+      paint(c) {
+        c.fillStyle = fill
+        c.fill(shape)
+        c.strokeStyle = css(tone.line, 0.3)
+        c.lineWidth = 1.5
+        c.stroke(lines)
+      },
+    }
+    hills.push({ y, depth, top, low, strip, props, clouds })
   }
+  // A hill is only seen down to the crest of the next one. Their depths can pull them apart a little.
+  const drift = (1 - MIN_DEPTH) * 2 * (viewport / 2 + spacing * 2)
+  hills.forEach((hill, i) => (hill.strip.height = Math.ceil((hills[i + 1]?.low ?? river.top + 20) + drift - hill.strip.y)))
 
   addCliffs(hills, waterfall, stops)
   addVillage(hills, layout, gate)
@@ -256,11 +276,13 @@ export function buildWorld(ctx: CanvasRenderingContext2D, layout: PageLayout): W
     const shape = new Path2D()
     shape.moveTo(-EDGE, viewport * 2)
     let top = Infinity
+    let low = -Infinity
     for (let x = -EDGE; x <= width + EDGE; x += 10) {
       // 1 - |noise| gives sharp peaks and soft valleys
       const peak = Math.pow(1 - Math.abs(noise(x / (compact ? 90 : 170) + i * 5)), 1.7) * viewport * (0.27 - i * 0.035)
       const y = base - peak - noise(x / 38 + 90) * 9
       top = Math.min(top, y)
+      low = Math.max(low, y)
       shape.lineTo(x, y)
     }
     shape.lineTo(width + EDGE, viewport * 2)
@@ -270,8 +292,19 @@ export function buildWorld(ctx: CanvasRenderingContext2D, layout: PageLayout): W
     fill.addColorStop(0, css(mix(peakColor, [255, 246, 236], 0.42 - i * 0.1)))
     fill.addColorStop(0.55, css(mix(TONES.dawn.hillA, [255, 246, 236], 0.45 - i * 0.08)))
     fill.addColorStop(1, 'rgb(253 236 222)')
-    return { shape, fill, depth }
+    const strip: Strip = {
+      x: 0,
+      y: Math.floor(top) - 2,
+      width,
+      height: 0,
+      paint(c) {
+        c.fillStyle = fill
+        c.fill(shape)
+      },
+    }
+    return { low, strip, depth }
   })
+  ridges.forEach((ridge, i) => (ridge.strip.height = Math.ceil((ridges[i + 1]?.low ?? hills[0]!.low) + 40 - ridge.strip.y)))
   const heroClouds = Array.from({ length: compact ? 6 : 11 }, (_, i) =>
     makeCloud(between(rng, -60, width), viewport * between(rng, 0.52, 0.98), between(rng, 0.9, 1.9) * (compact ? 0.6 : 1), 0.62 + (i % 3) * 0.14),
   )
@@ -287,10 +320,46 @@ export function buildWorld(ctx: CanvasRenderingContext2D, layout: PageLayout): W
     waterfall,
     river,
     gate,
-    trailFill: verticalGradient(ctx, stops, height, (t) => css(t.trail)),
-    trailEdge: verticalGradient(ctx, stops, height, (t) => css(t.trailEdge)),
-    slabFill: verticalGradient(ctx, stops, height, (t) => css(mix(t.trail, t.trailEdge, 0.42))),
+    trailStrips: buildTrailStrips(ctx, trail, stops, layout),
+    strips: createStripCache(ctx.canvas.width / width, viewport, ctx.canvas.width * ctx.canvas.height),
   }
+}
+
+/** Cuts the trail into pieces that are just wide enough for its bends. */
+function buildTrailStrips(ctx: CanvasRenderingContext2D, trail: Trail, stops: ToneStop[], layout: PageLayout): Strip[] {
+  const { height, compact } = layout
+  const fill = verticalGradient(ctx, stops, height, (t) => css(t.trail))
+  const edge = verticalGradient(ctx, stops, height, (t) => css(t.trailEdge))
+  const slabs = verticalGradient(ctx, stops, height, (t) => css(mix(t.trail, t.trailEdge, 0.42)))
+  const edgeWidth = trail.width + (compact ? 4 : 7)
+  const paint = (c: CanvasRenderingContext2D) => {
+    c.lineJoin = 'round'
+    c.lineCap = 'round'
+    c.strokeStyle = edge
+    c.lineWidth = edgeWidth
+    c.stroke(trail.path)
+    c.strokeStyle = fill
+    c.lineWidth = trail.width
+    c.stroke(trail.path)
+    c.fillStyle = slabs
+    c.fill(trail.slabs)
+  }
+  const strips: Strip[] = []
+  const end = Math.ceil(trail.endY + edgeWidth)
+  for (let y = Math.floor(trail.startY - edgeWidth); y < end; y += TRAIL_PIECE) {
+    const pieceHeight = Math.min(TRAIL_PIECE, end - y)
+    let left = Infinity
+    let right = -Infinity
+    // A bend just outside the piece can still reach into it
+    for (let py = y - edgeWidth; py <= y + pieceHeight + edgeWidth; py += 8) {
+      const { x } = trail.at(py)
+      left = Math.min(left, x)
+      right = Math.max(right, x)
+    }
+    const x = Math.floor(left - edgeWidth)
+    strips.push({ x, y, width: Math.ceil(right + edgeWidth) - x, height: pieceHeight, paint })
+  }
+  return strips
 }
 
 /** Each stretch of the mountain has its own mix of trees. */

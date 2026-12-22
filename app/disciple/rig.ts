@@ -22,7 +22,19 @@ export function collectRig(svg: SVGSVGElement): Rig {
 }
 
 const n = (v: number) => v.toFixed(1)
-const show = (el: SVGElement, visible: boolean) => el.setAttribute('display', visible ? 'inline' : 'none')
+
+const written = new WeakMap<SVGElement, Record<string, string>>()
+
+/** Sets an attribute only when it changed. Most of the pose stays the same from frame to frame. */
+function put(el: SVGElement, name: string, value: string) {
+  let attributes = written.get(el)
+  if (!attributes) written.set(el, (attributes = {}))
+  if (attributes[name] === value) return
+  attributes[name] = value
+  el.setAttribute(name, value)
+}
+
+const show = (el: SVGElement, visible: boolean) => put(el, 'display', visible ? 'inline' : 'none')
 
 interface Point {
   x: number
@@ -42,7 +54,8 @@ function limb(el: SVGElement, from: Point, bend: Point, to: Point, start: number
   const m = sideOf(from, to)
   const mid = (start + end) / 2
   const at = (p: Point, side: Point, width: number) => `${n(p.x + side.x * width)} ${n(p.y + side.y * width)}`
-  el.setAttribute(
+  put(
+    el,
     'd',
     `M${at(from, a, start)}Q${at(bend, m, mid)} ${at(to, b, end)}L${at(to, b, -end)}Q${at(bend, m, -mid)} ${at(from, a, -start)}Z`,
   )
@@ -120,11 +133,11 @@ export function poseDisciple(rig: Rig, s: DiscipleState, time: number) {
     point: s.aim.x * 4,
   }
   const lean = running ? s.turn * 11 * effort : flying ? s.turn * 14 : (workLean[s.mode] ?? 0)
-  rig.body.setAttribute('transform', `translate(${n(lunge)} ${n(bounce + float + seat - hop)}) rotate(${n(lean)} 70 150)`)
-  rig.torso.setAttribute('transform', `translate(0 ${n(-breath * 0.5)})`)
+  put(rig.body, 'transform', `translate(${n(lunge)} ${n(bounce + float + seat - hop)}) rotate(${n(lean)} 70 150)`)
+  put(rig.torso, 'transform', `translate(0 ${n(-breath * 0.5)})`)
   const lift = clamp((hop - float - 6) / 40, 0, 0.6)
-  rig.shadow.setAttribute('transform', `translate(70 158) scale(${n(1 - lift * 0.5)} 1)`)
-  rig.shadow.setAttribute('opacity', n(0.28 - lift * 0.2))
+  put(rig.shadow, 'transform', `translate(70 158) scale(${n(1 - lift * 0.5)} 1)`)
+  put(rig.shadow, 'opacity', n(0.28 - lift * 0.2))
 
   const flutter = Math.sin(time * (running || flying ? 17 : 2.4)) * (running || flying ? 4 : 1.6)
 
@@ -137,7 +150,7 @@ export function poseDisciple(rig: Rig, s: DiscipleState, time: number) {
         const kick = Math.sin(time * 2.6 + dir * 1.3) * 4
         const toe = { x: 70 + dir * 10 + kick * 0.4, y: GROUND - 2 - Math.max(0, kick) }
         limb(line, { x: 70 + dir * 9, y: HIP_Y }, { x: 70 + dir * 14, y: HIP_Y + 9 }, toe, 7, 5)
-        shoe.setAttribute('transform', `translate(${n(toe.x)} ${n(toe.y + 1)}) rotate(${n(kick * 3)})`)
+        put(shoe, 'transform', `translate(${n(toe.x)} ${n(toe.y + 1)}) rotate(${n(kick * 3)})`)
         return
       }
       const hip = { x: 70 + dir * 8 * (1 - side * 0.4), y: HIP_Y }
@@ -148,7 +161,7 @@ export function poseDisciple(rig: Rig, s: DiscipleState, time: number) {
       }
       const knee = { x: (hip.x + foot.x) / 2 + s.turn * 5 * effort + (raise / 13) * dir * 2, y: (hip.y + foot.y) / 2 - raise * 0.25 }
       limb(line, hip, knee, foot, 7, 5)
-      shoe.setAttribute('transform', `translate(${n(foot.x + s.turn * 2)} ${n(foot.y + 1)}) rotate(${n(raise * s.turn * 2)})`)
+      put(shoe, 'transform', `translate(${n(foot.x + s.turn * 2)} ${n(foot.y + 1)}) rotate(${n(raise * s.turn * 2)})`)
     }
     leg(-1, swing, swingB, rig.legL, rig.shoeL)
     leg(1, -swing, -swingB, rig.legR, rig.shoeR)
@@ -161,9 +174,9 @@ export function poseDisciple(rig: Rig, s: DiscipleState, time: number) {
     const hemX = 70 + drag
     const hemY = HEM_Y + 5
     const hem = `${n(hemL.x)} ${n(hemL.y)}Q${n(hemX)} ${hemY} ${n(hemR.x)} ${n(hemR.y)}`
-    rig.skirt.setAttribute('d', `M54 ${WAIST_Y}Q${n(50 + drag * 0.2)} 121 ${hem}Q${n(90 + drag * 0.2)} 121 86 ${WAIST_Y}Z`)
-    rig.skirtHem.setAttribute('d', `M${n(hemL.x + 1.6)} ${n(hemL.y - 2.6)}Q${n(hemX)} ${n(hemY - 2.6)} ${n(hemR.x - 1.6)} ${n(hemR.y - 2.6)}`)
-    rig.skirtShade.setAttribute('d', `M77 ${WAIST_Y}Q${n(79 + drag * 0.3)} 121 ${n(hemX + 9)} ${n(hemY - 3)}L${n(hemR.x)} ${n(hemR.y)}Q${n(90 + drag * 0.2)} 121 86 ${WAIST_Y}Z`)
+    put(rig.skirt, 'd', `M54 ${WAIST_Y}Q${n(50 + drag * 0.2)} 121 ${hem}Q${n(90 + drag * 0.2)} 121 86 ${WAIST_Y}Z`)
+    put(rig.skirtHem, 'd', `M${n(hemL.x + 1.6)} ${n(hemL.y - 2.6)}Q${n(hemX)} ${n(hemY - 2.6)} ${n(hemR.x - 1.6)} ${n(hemR.y - 2.6)}`)
+    put(rig.skirtShade, 'd', `M77 ${WAIST_Y}Q${n(79 + drag * 0.3)} 121 ${n(hemX + 9)} ${n(hemY - 3)}L${n(hemR.x)} ${n(hemR.y)}Q${n(90 + drag * 0.2)} 121 86 ${WAIST_Y}Z`)
   }
 
   // Broom handle, held with both hands: a line from his chest to the ground
@@ -171,7 +184,7 @@ export function poseDisciple(rig: Rig, s: DiscipleState, time: number) {
   const poleTop = { x: 70 + d * 6, y: 84 }
   const poleEnd = { x: 70 + d * (43 + sway * 18), y: 152 - Math.abs(sway) * 3 }
   const poleAngle = (Math.atan2(poleTop.x - poleEnd.x, poleEnd.y - poleTop.y) * 180) / Math.PI
-  rig.broom.setAttribute('transform', `translate(${n(poleTop.x)} ${n(poleTop.y)}) rotate(${n(poleAngle)}) scale(1 .88)`)
+  put(rig.broom, 'transform', `translate(${n(poleTop.x)} ${n(poleTop.y)}) rotate(${n(poleAngle)}) scale(1 .88)`)
 
   // Arms
   const arm = (dir: 1 | -1, line: SVGElement, hand: SVGElement) => {
@@ -215,7 +228,7 @@ export function poseDisciple(rig: Rig, s: DiscipleState, time: number) {
     /** The arm that does the work */
     function reach() {
       const place = (el: SVGElement, angle: number) =>
-        el.setAttribute('transform', `translate(${n(to.x)} ${n(to.y)}) scale(${dir} 1) rotate(${n(angle)})`)
+        put(el, 'transform', `translate(${n(to.x)} ${n(to.y)}) scale(${dir} 1) rotate(${n(angle)})`)
       if (s.mode === 'wave') {
         to = { x: 70 + dir * (37 + Math.sin(time * 9) * 5), y: 67 }
         bend = { x: 70 + dir * 31, y: 90 }
@@ -228,7 +241,7 @@ export function poseDisciple(rig: Rig, s: DiscipleState, time: number) {
         to = { x: 70 + dir * 39, y: 68 }
         bend = { x: 70 + dir * 32, y: 90 }
         place(rig.taper, 14)
-        rig.flame.setAttribute('transform', `translate(0 -22) scale(1 ${(1 + Math.sin(time * 21) * 0.16).toFixed(2)}) translate(0 22)`)
+        put(rig.flame, 'transform', `translate(0 -22) scale(1 ${(1 + Math.sin(time * 21) * 0.16).toFixed(2)}) translate(0 22)`)
       } else if (s.mode === 'letter') {
         to = { x: 70 + dir * (43 + Math.sin(time * 7) * 3), y: 74 }
         bend = { x: 70 + dir * 33, y: 93 }
@@ -242,12 +255,12 @@ export function poseDisciple(rig: Rig, s: DiscipleState, time: number) {
         bend = { x: shoulder.x + dir * 14, y: shoulder.y + Math.sin(angle) * 8 + 5 }
         place(rig.blade, cut * 0.95 - 8)
         const phase = (time / CUT_TIME) % 1
-        rig.slash.setAttribute('opacity', n(phase > 0.66 ? clamp(1 - (phase - 0.7) * 6, 0, 0.9) : 0))
+        put(rig.slash, 'opacity', n(phase > 0.66 ? clamp(1 - (phase - 0.7) * 6, 0, 0.9) : 0))
       }
     }
     limb(line, shoulder, bend, to, 6, 8.5)
     const angle = (Math.atan2(to.y - bend.y, to.x - bend.x) * 180) / Math.PI - 90
-    hand.setAttribute('transform', `translate(${n(to.x)} ${n(to.y)}) rotate(${n(angle)})`)
+    put(hand, 'transform', `translate(${n(to.x)} ${n(to.y)}) rotate(${n(angle)})`)
   }
   arm(-1, rig.armL, rig.handL)
   arm(1, rig.armR, rig.handR)
@@ -255,10 +268,10 @@ export function poseDisciple(rig: Rig, s: DiscipleState, time: number) {
   if (s.mode === 'read') {
     // He turns a page every few seconds
     const flip = smoothstep(0, 0.5, time % 4.2)
-    rig.book.setAttribute('transform', `translate(70 ${n(112 + breath)})`)
-    rig.page.setAttribute('transform', `scale(${Math.cos(flip * Math.PI).toFixed(2)} 1)`)
+    put(rig.book, 'transform', `translate(70 ${n(112 + breath)})`)
+    put(rig.page, 'transform', `scale(${Math.cos(flip * Math.PI).toFixed(2)} 1)`)
   }
-  if (panting) rig.sweat.setAttribute('transform', `translate(0 ${n((time * 22) % 12)})`)
+  if (panting) put(rig.sweat, 'transform', `translate(0 ${n((time * 22) % 12)})`)
 
   // Head turns by sliding the face over it
   const curious = Math.hypot(s.gaze.x, s.gaze.y) > 0.15
@@ -271,11 +284,11 @@ export function poseDisciple(rig: Rig, s: DiscipleState, time: number) {
   const nod = running ? Math.sin(s.phase * 2) * 1.2 * effort : panting ? 5 : down * 1.8
   const headX = look * 2
   const headY = nod - breath
-  rig.head.setAttribute('transform', `translate(${n(headX)} ${n(headY)}) rotate(${n(floating ? Math.sin(time * 0.9) * 1.5 : look * 2)} 70 80)`)
-  rig.face.setAttribute('transform', `translate(${n(look * 6)} ${n(running ? 0 : down * 1.5)})`)
-  rig.eyesOpen.setAttribute('transform', `translate(${n(look * 1.2)} ${n(down * 1.6)})`)
-  rig.ears.setAttribute('transform', `translate(${n(-look * 2)} 0)`)
-  rig.topknot.setAttribute('transform', `translate(${n(-look * 2)} ${n(Math.abs(swing) * 1.2 * effort)})`)
+  put(rig.head, 'transform', `translate(${n(headX)} ${n(headY)}) rotate(${n(floating ? Math.sin(time * 0.9) * 1.5 : look * 2)} 70 80)`)
+  put(rig.face, 'transform', `translate(${n(look * 6)} ${n(running ? 0 : down * 1.5)})`)
+  put(rig.eyesOpen, 'transform', `translate(${n(look * 1.2)} ${n(down * 1.6)})`)
+  put(rig.ears, 'transform', `translate(${n(-look * 2)} 0)`)
+  put(rig.topknot, 'transform', `translate(${n(-look * 2)} ${n(Math.abs(swing) * 1.2 * effort)})`)
   const blink = time % 3.7 < 0.13
   show(rig.eyesOpen, !floating && !blink)
   show(rig.eyesClosed, floating || blink)
@@ -294,29 +307,29 @@ export function poseDisciple(rig: Rig, s: DiscipleState, time: number) {
     const endY = y + lerp(7 - flutter * 1.5, stream * 1.1 + Math.abs(s.turn) * 8, rush) * length
     const bendX = x + lerp(dir * 17, dir * spread * 0.9 - s.turn * 12, rush) * length
     const bendY = y + lerp(-13 + flutter * 2, stream * 0.3 - flutter, rush)
-    el.setAttribute('d', `M${n(x)} ${n(y)}Q${n(bendX)} ${n(bendY)} ${n(endX)} ${n(endY)}`)
+    put(el, 'd', `M${n(x)} ${n(y)}Q${n(bendX)} ${n(bendY)} ${n(endX)} ${n(endY)}`)
   }
   ribbon(rig.ribbonL, -1, 1)
   ribbon(rig.ribbonR, 1, 0.8)
-  rig.sashTail.setAttribute('transform', `rotate(${n(clamp(-s.turn * 24 + flutter * 2, -36, 36))} 61 110)`)
+  put(rig.sashTail, 'transform', `rotate(${n(clamp(-s.turn * 24 + flutter * 2, -36, 36))} 61 110)`)
   // Resting on his knee while he sits, so it does not cover his hands
-  rig.gourd.setAttribute('transform', `${sitting ? 'translate(16 8) ' : ''}rotate(${n(-s.turn * 16 + swing * 12 * effort + breath * 2)} 80 110)`)
+  put(rig.gourd, 'transform', `${sitting ? 'translate(16 8) ' : ''}rotate(${n(-s.turn * 16 + swing * 12 * effort + breath * 2)} 80 110)`)
 
   if (flying) {
     // The light streams away from where he is heading
     const wake = (Math.atan2(s.vx, -s.vy) * 180) / Math.PI
-    rig.sword.setAttribute('transform', `rotate(${n(s.turn * 10)} 70 160)`)
-    rig.trail.setAttribute('transform', `translate(70 160) rotate(${n(wake)})`)
-    rig.trail.setAttribute('opacity', n(clamp(speed / 1200, 0.15, 0.8)))
+    put(rig.sword, 'transform', `rotate(${n(s.turn * 10)} 70 160)`)
+    put(rig.trail, 'transform', `translate(70 160) rotate(${n(wake)})`)
+    put(rig.trail, 'opacity', n(clamp(speed / 1200, 0.15, 0.8)))
   }
 
   // Two tiny swords come out of the gourd and keep watch while he meditates
   const swordlet = (el: SVGElement, dir: 1 | -1) => {
     show(el, floating)
     const bob = Math.sin(time * 2.1 + dir) * 5
-    el.setAttribute('transform', `translate(${n(70 + dir * 56)} ${n(86 + float + bob)}) rotate(${n(dir * 6 + bob * 0.8)})`)
+    put(el, 'transform', `translate(${n(70 + dir * 56)} ${n(86 + float + bob)}) rotate(${n(dir * 6 + bob * 0.8)})`)
   }
   swordlet(rig.swordletA, -1)
   swordlet(rig.swordletB, 1)
-  if (floating) rig.aura.setAttribute('transform', `translate(70 88) scale(${(1 + Math.sin(time * 1.8) * 0.05).toFixed(3)})`)
+  if (floating) put(rig.aura, 'transform', `translate(70 88) scale(${(1 + Math.sin(time * 1.8) * 0.05).toFixed(3)})`)
 }
