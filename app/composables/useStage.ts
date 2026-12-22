@@ -1,6 +1,6 @@
 import { createDust } from '~/disciple/dust'
 import { surveyLand, type Land } from '~/disciple/land'
-import { createMind, errandAt, isLost, settle, summon, think, type DiscipleEvent, type View } from '~/disciple/mind'
+import { createMind, errandAt, isLost, sendToFurnace, settle, summon, think, type DiscipleEvent, type View } from '~/disciple/mind'
 import { createDisciple, jump, type DiscipleState } from '~/disciple/motion'
 import { poseDisciple, type Rig } from '~/disciple/rig'
 import { hitsText, measurePage } from '~/scenery/layout'
@@ -34,6 +34,8 @@ export function useStage(refs: StageRefs) {
   const bubbleSide = ref<'left' | 'right'>('left')
   /** Lanterns he has lit so far */
   const lit = ref<ReadonlySet<string>>(new Set())
+  /** Goes up each time a pill he was sent off with lands in the furnace */
+  const fedCount = ref(0)
 
   let ctx: CanvasRenderingContext2D | null = null
   let world: World | null = null
@@ -48,12 +50,8 @@ export function useStage(refs: StageRefs) {
   let scrollSpeed = 0
   let lastInput = 0
   let lastChat = -Infinity
-  /** The visitor asked for this line, so it stays up even over text */
-  let isAnswer = false
   let lineTimer = 0
   let greetTimer = 0
-  let poked = 0
-  let hover: View['hover'] = null
   let motionQuery: MediaQueryList | null = null
   let observer: ResizeObserver | null = null
   let rebuildTimer = 0
@@ -63,9 +61,8 @@ export function useStage(refs: StageRefs) {
 
   const isReduced = () => motionQuery?.matches ?? false
 
-  function say(text: string, answer = false) {
+  function say(text: string) {
     line.value = text
-    isAnswer = answer
     window.clearTimeout(lineTimer)
     lineTimer = window.setTimeout(() => (line.value = ''), LINE_TIME)
   }
@@ -93,7 +90,6 @@ export function useStage(refs: StageRefs) {
     scroll: window.scrollY,
     viewport: Math.min(window.innerHeight, w.layout.viewport),
     scrollSpeed,
-    hover,
     pointer: pointer.active ? pointer : null,
     idleFor: (performance.now() - lastInput) / 1000,
   })
@@ -114,7 +110,10 @@ export function useStage(refs: StageRefs) {
     particles = createParticles(layout.width, layout.viewport, layout.compact ? 14 : 30)
     lastScroll = window.scrollY
     disciple ??= createDisciple({ x: 0, y: 0 })
-    settle(mind, disciple, land, viewOf(world))
+    // A new answer can change the page height while he is on his way to the furnace
+    const furnace = furnaceSpot()
+    if (disciple.pill && furnace) sendToFurnace(mind, disciple, land, furnace, disciple.pill)
+    else settle(mind, disciple, land, viewOf(world))
     requestFrame()
   }
 
@@ -139,7 +138,7 @@ export function useStage(refs: StageRefs) {
 
   function onEvent(event: DiscipleEvent) {
     if (event.type === 'hurry') chat(discipleLines.hurry)
-    else if (event.type === 'letter') chat(discipleLines.letter)
+    else if (event.type === 'fed') fedCount.value++
     else if (event.type === 'farewell') say(discipleLines.farewell)
     else {
       light([event.spot])
@@ -156,7 +155,7 @@ export function useStage(refs: StageRefs) {
     actor.style.visibility = 'visible'
     if (!line.value) return
     const side = freeSide(w, s)
-    if (side || isAnswer) bubbleSide.value = side ?? (s.x > w.layout.width / 2 ? 'left' : 'right')
+    if (side) bubbleSide.value = side
     else line.value = ''
   }
 
@@ -206,16 +205,24 @@ export function useStage(refs: StageRefs) {
     if (!frameId) frameId = requestAnimationFrame(frame)
   }
 
-  function poke() {
-    if (!disciple) return
+  const furnaceSpot = () => world?.layout.spots.find((s) => s.kind === 'furnace')
+
+  /** Sends him to the furnace with a pill. `fedCount` tells when it is in. */
+  function feedFurnace(color: string) {
+    const spot = furnaceSpot()
+    if (!spot || !land || !disciple || isReduced()) {
+      fedCount.value++
+      return
+    }
+    sendToFurnace(mind, disciple, land, spot, color)
     jump(disciple)
-    say(discipleLines.poke[poked++ % discipleLines.poke.length]!, true)
-    requestFrame()
   }
 
+  /** The visitor is dragging a pill over: he gets ready for it. */
   function callToFurnace() {
-    const spot = world?.layout.spots.find((s) => s.kind === 'furnace')
-    if (!spot || !land || isReduced()) return
+    const spot = furnaceSpot()
+    if (!spot || !land || !disciple || isReduced()) return
+    disciple.pill = null
     // Already there with the fan: just look up and get ready
     summon(mind, { ...errandAt(land, spot, 'run'), act: 'catch', seconds: 6 })
   }
@@ -229,15 +236,6 @@ export function useStage(refs: StageRefs) {
     if (disciple && mind.busy) jump(disciple)
   }
 
-  /** Asks him to light a lantern the visitor is reading about. */
-  function lightFor(id: string) {
-    const spot = world?.layout.spots.find((s) => s.id === id)
-    if (!spot || !land || !world || isReduced() || mind.lit.has(id) || mind.chasing || mind.errand?.spot === id) return
-    const errand = errandAt(land, spot, 'run')
-    const { scroll, viewport } = viewOf(world)
-    if (errand.y > scroll + viewport * 0.25 && errand.y < scroll + viewport * 0.97) summon(mind, errand)
-  }
-
   function onPointerMove(event: PointerEvent) {
     lastInput = performance.now()
     if (pointer.active) {
@@ -249,37 +247,17 @@ export function useStage(refs: StageRefs) {
     pointer.active = event.pointerType === 'mouse'
   }
 
-  function onPointerOver(event: PointerEvent) {
-    if (event.pointerType !== 'mouse') return
-    const target = event.target as Element | null
-    const link = refs.page()?.contains(target) ? target?.closest<HTMLElement>('a, button') : null
-    if (link) {
-      const box = link.getBoundingClientRect()
-      hover = { x: box.left + box.width / 2, y: box.top + box.height / 2, isMail: !!link.getAttribute('href')?.startsWith('mailto:') }
-    } else hover = null
-    const lantern = target?.closest('[data-spot-area]')?.querySelector<HTMLElement>('[data-spot-id]')
-    if (lantern?.dataset.spotId) lightFor(lantern.dataset.spotId)
-  }
-
+  /** Petals and animals answer a click on the painting. The disciple does not. */
   function onPointerDown(event: PointerEvent) {
     lastInput = performance.now()
     const target = event.target as Element | null
-    if (target?.closest('a, button')) return
+    if (target?.closest('a, button, dialog')) return
     particles?.burst(event.clientX, event.clientY)
     if (!isReduced()) wildlife?.touch(event.clientX, event.clientY + window.scrollY)
-    if (!land || !disciple || isReduced()) return
-    // The petals land on open ground: he comes over to sweep them up
-    const place = { x: event.clientX, y: event.clientY + window.scrollY }
-    if (!land.isOpen(place.x, place.y)) return
-    const side = place.x > disciple.x ? 1 : -1
-    // Stop a little short, so the broom reaches the petals and not his feet
-    const x = land.isOpen(place.x - side * 30 * land.scale, place.y) ? place.x - side * 30 * land.scale : place.x
-    summon(mind, { x, y: place.y, act: 'sweep', seconds: 5, pace: 'run', side })
   }
 
   const onPointerLeave = () => {
     pointer.active = false
-    hover = null
   }
 
   onMounted(async () => {
@@ -295,7 +273,6 @@ export function useStage(refs: StageRefs) {
     window.addEventListener('resize', scheduleRebuild)
     window.addEventListener('scroll', requestFrame, { passive: true })
     window.addEventListener('pointermove', onPointerMove, { passive: true })
-    window.addEventListener('pointerover', onPointerOver, { passive: true })
     window.addEventListener('pointerdown', onPointerDown, { passive: true })
     document.documentElement.addEventListener('pointerleave', onPointerLeave)
     greetTimer = window.setTimeout(() => {
@@ -314,10 +291,9 @@ export function useStage(refs: StageRefs) {
     window.removeEventListener('resize', scheduleRebuild)
     window.removeEventListener('scroll', requestFrame)
     window.removeEventListener('pointermove', onPointerMove)
-    window.removeEventListener('pointerover', onPointerOver)
     window.removeEventListener('pointerdown', onPointerDown)
     document.documentElement.removeEventListener('pointerleave', onPointerLeave)
   })
 
-  return { line, bubbleSide, lit, poke, callToFurnace, stokeFire }
+  return { line, bubbleSide, lit, fedCount, feedFurnace, callToFurnace, stokeFire }
 }

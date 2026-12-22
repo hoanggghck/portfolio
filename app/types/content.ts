@@ -19,8 +19,10 @@ export interface Project {
   summary: string
   detail: string
   stack: string[]
+  /** Colour of the manual's cloth cover. Keep it dark: the thread on it is cream. */
+  cover: string
   href?: string
-  /** Code and demos, shown under the project */
+  /** Code and demos, shown on the last page of the manual */
   links?: Link[]
   /** Path under /public, e.g. "/projects/salon.webp" */
   image?: string

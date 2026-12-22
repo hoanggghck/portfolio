@@ -3,6 +3,7 @@ import type { Project } from '~/types/content'
 export const projects: Project[] = [
   {
     id: 'monorepo',
+    cover: '#24506b',
     title: 'TechCorp monorepo',
     summary: 'Four apps for one company, built from the same shared packages.',
     detail:
@@ -16,6 +17,7 @@ export const projects: Project[] = [
   },
   {
     id: 'scheduler',
+    cover: '#2c6a58',
     title: 'Scheduler grid',
     summary: 'A booking calendar with 15-minute slots that you drag, drop and resize.',
     detail:
@@ -24,6 +26,7 @@ export const projects: Project[] = [
   },
   {
     id: 'blog',
+    cover: '#8d3a2c',
     title: 'Blog platform',
     summary: 'A full-stack blog with sign-in, comments, likes and hot posts.',
     detail:
@@ -33,6 +36,7 @@ export const projects: Project[] = [
   },
   {
     id: 'ecommerce',
+    cover: '#7f5a28',
     title: 'E-commerce backend',
     summary: 'An API for a marketplace where every shop runs its own products and discounts.',
     detail:
@@ -42,6 +46,7 @@ export const projects: Project[] = [
   },
   {
     id: 'game',
+    cover: '#4d3f66',
     title: 'Tu Tiên',
     summary: 'A 2D pixel cultivation game for the TrimUI Brick Pro handheld.',
     detail: 'A side project in early development, written in Lua with LÖVE.',
@@ -49,6 +54,7 @@ export const projects: Project[] = [
   },
   {
     id: 'portfolio',
+    cover: '#2a4450',
     title: 'This page',
     summary: 'The mountain you are walking down.',
     detail:

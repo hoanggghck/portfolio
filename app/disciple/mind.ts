@@ -1,7 +1,7 @@
 import type { SceneId, Spot } from '~/scenery/layout'
 import { clamp } from '~/scenery/math'
 import type { Land, Point } from './land'
-import { jump, setMode, stand, travel, type Activity, type DiscipleState, type Pace } from './motion'
+import { FEED_TIME, jump, setMode, stand, travel, type Activity, type DiscipleState, type Pace } from './motion'
 
 /** Something to do somewhere */
 export interface Errand extends Point {
@@ -13,19 +13,18 @@ export interface Errand extends Point {
   spot?: string
 }
 
-/** What he can see of the visitor. Hover and pointer are in screen coordinates. */
+/** What he can see of the visitor. The pointer is in screen coordinates. */
 export interface View {
   scroll: number
   viewport: number
   /** Pixels per second, positive when scrolling down */
   scrollSpeed: number
-  hover: (Point & { isMail: boolean }) | null
   pointer: Point | null
   /** Seconds since the visitor last did anything */
   idleFor: number
 }
 
-export type DiscipleEvent = { type: 'hurry' | 'farewell' | 'letter' } | { type: 'lit'; spot: string }
+export type DiscipleEvent = { type: 'hurry' | 'farewell' | 'fed' } | { type: 'lit'; spot: string }
 
 export interface Mind {
   errand: Errand | null
@@ -66,11 +65,13 @@ const FLY_GAP = 1.7
 const FLY_SCROLL_SPEED = 3400
 const BREATHLESS_AFTER = 1.1
 const BORED_AFTER = 16
+/** How far down the furnace its fire is, as a share of its height */
+const FURNACE_MOUTH = 0.6
 
 const SECONDS: Record<Activity, [number, number]> = {
   idle: [1.6, 3.2], wave: [4, 5], startled: [0.3, 0.3], pant: [1.2, 1.6],
   sweep: [6, 10], train: [6, 10], read: [9, 14], meditate: [10, 16], sit: [9, 14],
-  catch: [6, 6], fan: [5, 7], light: [0.85, 0.85], point: [1, 1], letter: [1, 1],
+  catch: [6, 6], feed: [FEED_TIME, FEED_TIME], fan: [5, 7], light: [0.85, 0.85],
 }
 
 /** What suits each part of the mountain */
@@ -83,8 +84,8 @@ const PASTIMES: Record<SceneId, Activity[]> = {
   contact: ['read', 'meditate', 'train'],
 }
 
-/** Work he finishes before he looks at what the pointer is doing */
-const FOCUSED: Activity[] = ['light', 'catch', 'fan', 'startled']
+/** Work that cannot wait until he has caught his breath */
+const URGENT: Activity[] = ['light', 'catch', 'feed', 'fan']
 
 const pick = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)]!
 const secondsFor = (act: Activity) => {
@@ -126,6 +127,21 @@ export function summon(mind: Mind, errand: Errand) {
   mind.busy = false
   mind.chasing = false
   mind.startle = 0
+}
+
+/** He takes a pill, runs to the furnace and throws it in. */
+export function sendToFurnace(mind: Mind, s: DiscipleState, land: Land, furnace: Spot, pill: string) {
+  const errand: Errand = { ...errandAt(land, furnace, 'run'), act: 'feed', seconds: FEED_TIME }
+  const mouth = { x: (furnace.left + furnace.right) / 2, y: furnace.top + (furnace.bottom - furnace.top) * FURNACE_MOUTH }
+  s.pill = pill
+  s.side = errand.side
+  s.toss = { x: 70 + (mouth.x - errand.x) / land.scale, y: 158 + (mouth.y - errand.y) / land.scale }
+  summon(mind, errand)
+}
+
+function deliver(s: DiscipleState, emit: (e: DiscipleEvent) => void) {
+  s.pill = null
+  emit({ type: 'fed' })
 }
 
 function chooseErrand(mind: Mind, s: DiscipleState, land: Land, view: View, hurried: boolean): Errand {
@@ -174,7 +190,7 @@ function chooseErrand(mind: Mind, s: DiscipleState, land: Land, view: View, hurr
 /** Puts him straight at a place with something to do. Used on load and with reduced motion. */
 export function settle(mind: Mind, s: DiscipleState, land: Land, view: View) {
   const errand = chooseErrand(mind, s, land, view, false)
-  Object.assign(s, { x: errand.x, y: errand.y, side: errand.side })
+  Object.assign(s, { x: errand.x, y: errand.y, side: errand.side, pill: null })
   Object.assign(mind, { errand, path: [], busy: true, left: errand.seconds, last: errand.act, chasing: false, flying: false, startle: 0 })
   setMode(s, errand.act)
 }
@@ -219,6 +235,8 @@ export function think(mind: Mind, s: DiscipleState, land: Land, view: View, dt: 
     const comingBack = mind.errand && !mind.busy && !isLost({ ...s, y: mind.errand.y }, view)
     if (!comingBack) {
       if (!mind.startle) {
+        // The visitor has moved on, so the pill goes in unseen
+        if (s.pill) deliver(s, emit)
         mind.errand = null
         mind.path = null
         mind.busy = false
@@ -260,7 +278,7 @@ export function think(mind: Mind, s: DiscipleState, land: Land, view: View, dt: 
     if (!arrived) return
     mind.busy = true
     // No time to rest while the visitor is waiting for him
-    const isNeeded = FOCUSED.includes(errand.act)
+    const isNeeded = URGENT.includes(errand.act)
     mind.outOfBreath = !mind.flying && wasBreathless && !isNeeded ? secondsFor('pant') : 0
     mind.flying = false
     mind.ranFor = 0
@@ -280,21 +298,16 @@ export function think(mind: Mind, s: DiscipleState, land: Land, view: View, dt: 
     setMode(s, 'pant')
     return
   }
-  if (view.hover && !FOCUSED.includes(errand.act)) {
-    const dx = view.hover.x - s.x
-    const dy = view.hover.y - (s.y - view.scroll - 74 * land.scale)
-    const length = Math.hypot(dx, dy) || 1
-    s.aim = { x: dx / length, y: dy / length }
-    s.side = dx < 0 ? -1 : 1
-    const act = view.hover.isMail ? 'letter' : 'point'
-    if (act === 'letter' && s.mode !== 'letter') emit({ type: 'letter' })
-    setMode(s, act)
-    return
-  }
   s.side = errand.side
   setMode(s, errand.act)
   mind.left -= dt
   if (mind.left > 0) return
+  if (errand.act === 'feed') {
+    deliver(s, emit)
+    errand.act = 'fan'
+    mind.left = secondsFor('fan')
+    return
+  }
   if (errand.act === 'light' && errand.spot) {
     emit({ type: 'lit', spot: errand.spot })
     jump(s)

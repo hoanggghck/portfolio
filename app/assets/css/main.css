@@ -20,12 +20,6 @@
   html {
     scroll-behavior: smooth;
     -webkit-text-size-adjust: 100%;
-  }
-
-  body {
-    font-family: var(--font-body);
-    color: var(--color-ink);
-    overflow-x: clip;
     /* Same journey as the canvas, dawn to dusk. Seen before JS loads or without it. */
     background: linear-gradient(
       #f9dcc4 0,
@@ -36,6 +30,20 @@
       #35406f 90%,
       #232b52 100%
     );
+  }
+
+  /* The page waits while a manual is open. The gutter keeps the width of the
+     scrollbar, so nothing moves, and takes the colour of the dimmed page. */
+  html:has(dialog[open]) {
+    overflow: hidden;
+    scrollbar-gutter: stable;
+    background-color: #3b5552;
+  }
+
+  body {
+    font-family: var(--font-body);
+    color: var(--color-ink);
+    overflow-x: clip;
   }
 
   h1,

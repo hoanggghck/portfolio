@@ -1,5 +1,5 @@
 import { clamp, lerp, smoothstep } from '~/scenery/math'
-import { JUMP_TIME, speedOf, type DiscipleState } from './motion'
+import { FEED_TIME, JUMP_TIME, speedOf, type DiscipleState } from './motion'
 
 type Part =
   | 'body' | 'torso' | 'head' | 'face' | 'front' | 'back' | 'frontBody' | 'backBody' | 'chest'
@@ -8,7 +8,7 @@ type Part =
   | 'skirt' | 'skirtShade' | 'skirtHem' | 'robe' | 'lotus'
   | 'topknot' | 'ears' | 'ribbonL' | 'ribbonR' | 'sashTail' | 'gourd'
   | 'eyesOpen' | 'eyesClosed' | 'smile' | 'laugh'
-  | 'broom' | 'blade' | 'slash' | 'fan' | 'taper' | 'flame' | 'letter' | 'book' | 'page' | 'alert' | 'sweat'
+  | 'broom' | 'blade' | 'slash' | 'fan' | 'taper' | 'flame' | 'pill' | 'book' | 'page' | 'alert' | 'sweat'
   | 'hiltFront' | 'hiltBack' | 'sword' | 'trail' | 'aura' | 'swordletA' | 'swordletB' | 'shadow'
 
 export type Rig = Record<Part, SVGElement>
@@ -67,6 +67,8 @@ function cutAngle(t: number) {
 }
 
 const CUT_TIME = 1.5
+/** Share of the throw after which the pill leaves his hand */
+const RELEASE = 0.5
 const HIP_Y = 124
 const GROUND = 152
 const WAIST_Y = 107
@@ -109,7 +111,7 @@ export function poseDisciple(rig: Rig, s: DiscipleState, time: number) {
   show(rig.blade, training)
   show(rig.fan, s.mode === 'fan')
   show(rig.taper, s.mode === 'light')
-  show(rig.letter, s.mode === 'letter')
+  show(rig.pill, !!s.pill)
   show(rig.book, s.mode === 'read')
   show(rig.alert, s.mode === 'startled')
   show(rig.sweat, panting)
@@ -130,7 +132,6 @@ export function poseDisciple(rig: Rig, s: DiscipleState, time: number) {
     catch: d * 4 + Math.sin(time * 6) * 1.5,
     light: d * 3,
     train: lunge * 0.9,
-    point: s.aim.x * 4,
   }
   const lean = running ? s.turn * 11 * effort : flying ? s.turn * 14 : (workLean[s.mode] ?? 0)
   put(rig.body, 'transform', `translate(${n(lunge)} ${n(bounce + float + seat - hop)}) rotate(${n(lean)} 70 150)`)
@@ -186,12 +187,29 @@ export function poseDisciple(rig: Rig, s: DiscipleState, time: number) {
   const poleAngle = (Math.atan2(poleTop.x - poleEnd.x, poleEnd.y - poleTop.y) * 180) / Math.PI
   put(rig.broom, 'transform', `translate(${n(poleTop.x)} ${n(poleTop.y)}) rotate(${n(poleAngle)}) scale(1 .88)`)
 
+  const thrown = s.mode === 'feed' ? clamp(s.since / FEED_TIME, 0, 1) : 0
+  /** The hand that holds the pill: up beside his head, back over the shoulder, then forward */
+  const pillHand = {
+    x: 70 + d * (36 - smoothstep(0, 0.3, thrown) * 20 + smoothstep(0.36, 0.56, thrown) * 28),
+    y: 68 - smoothstep(0, 0.3, thrown) * 12 + smoothstep(0.36, 0.56, thrown) * 26,
+  }
+  if (s.pill) {
+    put(rig.pill, 'fill', s.pill)
+    const flight = clamp((thrown - RELEASE) / (1 - RELEASE), 0, 1)
+    const x = lerp(pillHand.x, s.toss.x, flight)
+    const y = lerp(pillHand.y - 11, s.toss.y, flight) - Math.sin(flight * Math.PI) * 34
+    put(rig.pill, 'transform', `translate(${n(x)} ${n(y)}) scale(${(1 - flight * 0.45).toFixed(2)})`)
+  }
+
   // Arms
   const arm = (dir: 1 | -1, line: SVGElement, hand: SVGElement) => {
     const shoulder = { x: 70 + dir * 13, y: 88 }
     let to: Point = { x: 70 + dir * 25, y: 113 + breath * 0.6 }
     let bend: Point = { x: 70 + dir * 23, y: 98 }
-    if (running) {
+    if (s.pill && dir === d) {
+      to = pillHand
+      bend = { x: 70 + dir * 30, y: 90 }
+    } else if (running) {
       const beat = swing * dir * effort
       const fold = Math.max(0, beat)
       to = { x: 70 + dir * (27 - fold * 9) - s.turn * swingB * dir * 6 * effort, y: 109 - beat * 9 }
@@ -242,13 +260,6 @@ export function poseDisciple(rig: Rig, s: DiscipleState, time: number) {
         bend = { x: 70 + dir * 32, y: 90 }
         place(rig.taper, 14)
         put(rig.flame, 'transform', `translate(0 -22) scale(1 ${(1 + Math.sin(time * 21) * 0.16).toFixed(2)}) translate(0 22)`)
-      } else if (s.mode === 'letter') {
-        to = { x: 70 + dir * (43 + Math.sin(time * 7) * 3), y: 74 }
-        bend = { x: 70 + dir * 33, y: 93 }
-        place(rig.letter, 8 + Math.sin(time * 7) * 6)
-      } else if (s.mode === 'point') {
-        to = { x: shoulder.x + s.aim.x * 31, y: shoulder.y + s.aim.y * 31 }
-        bend = { x: shoulder.x + s.aim.x * 15, y: shoulder.y + s.aim.y * 15 + 3 }
       } else if (training) {
         const angle = (cut * Math.PI) / 180
         to = { x: shoulder.x + dir * Math.cos(angle) * 27, y: shoulder.y + Math.sin(angle) * 25 }
@@ -276,7 +287,7 @@ export function poseDisciple(rig: Rig, s: DiscipleState, time: number) {
   // Head turns by sliding the face over it
   const curious = Math.hypot(s.gaze.x, s.gaze.y) > 0.15
   const busyLook: Partial<Record<DiscipleState['mode'], number>> = {
-    sweep: d * 0.5, train: d * 0.7, fan: d * 0.7, light: d * 0.6, catch: d * 0.5, point: s.aim.x * 0.8, read: 0,
+    sweep: d * 0.5, train: d * 0.7, fan: d * 0.7, light: d * 0.6, catch: d * 0.5, feed: d * 0.8, read: 0,
   }
   const glance = clamp(Math.sin(time * 0.7) * 3 - 2, -1, 1) * 0.45
   const look = running || flying ? s.turn : (busyLook[s.mode] ?? (curious ? s.gaze.x * 0.8 : glance))
@@ -292,7 +303,7 @@ export function poseDisciple(rig: Rig, s: DiscipleState, time: number) {
   const blink = time % 3.7 < 0.13
   show(rig.eyesOpen, !floating && !blink)
   show(rig.eyesClosed, floating || blink)
-  const laughing = s.mode === 'wave' || s.mode === 'catch' || s.mode === 'startled' || panting || hop > 1
+  const laughing = s.mode === 'wave' || s.mode === 'catch' || s.mode === 'feed' || s.mode === 'startled' || panting || hop > 1
   show(rig.laugh, laughing)
   show(rig.smile, !laughing)
 

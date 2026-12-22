@@ -1,10 +1,16 @@
 import type { Skill } from '~/types/content'
 
 const DRAG_START = 6
-const FLIGHT_TIME = 520
 
-/** Lets a pill be dragged (mouse) or tapped (touch, keyboard) into the furnace. */
-export function useSkillDrag(furnace: () => HTMLElement | null, onDrop: (skill: Skill) => void, onGrab: () => void) {
+interface SkillDragOptions {
+  furnace: () => HTMLElement | null
+  onGrab: () => void
+  onDrop: (skill: Skill) => void
+  onTap: (skill: Skill) => void
+}
+
+/** Lets a pill be dragged into the furnace with the mouse, or tapped to have it carried there. */
+export function useSkillDrag({ furnace, onGrab, onDrop, onTap }: SkillDragOptions) {
   const draggingId = ref<string | null>(null)
   const isOverFurnace = ref(false)
   let start = { x: 0, y: 0 }
@@ -49,30 +55,10 @@ export function useSkillDrag(furnace: () => HTMLElement | null, onDrop: (skill: 
     pill.addEventListener('pointercancel', end)
   }
 
-  async function onClick(event: MouseEvent, skill: Skill) {
+  function onClick(skill: Skill) {
     // A drag also ends in a click; that one is already handled
-    if (moved) {
-      moved = false
-      return
-    }
-    onGrab()
-    const target = furnace()?.getBoundingClientRect()
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (target && !reduced) {
-      const pill = event.currentTarget as HTMLElement
-      const box = pill.getBoundingClientRect()
-      const dx = target.left + target.width / 2 - box.left - box.width / 2
-      const dy = target.top + target.height * 0.25 - box.top - box.height / 2
-      await pill.animate(
-        [
-          { translate: '0 0', scale: 1 },
-          { translate: `${dx * 0.5}px ${dy * 0.5 - 70}px`, scale: 0.9, offset: 0.5 },
-          { translate: `${dx}px ${dy}px`, scale: 0.2 },
-        ],
-        { duration: FLIGHT_TIME, easing: 'ease-in' },
-      ).finished
-    }
-    onDrop(skill)
+    if (moved) moved = false
+    else onTap(skill)
   }
 
   return { draggingId, isOverFurnace, onPointerDown, onClick }
