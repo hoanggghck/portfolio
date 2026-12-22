@@ -1,0 +1,114 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-display: 'Piazzolla Variable', Georgia, serif;
+  --font-body: 'Be Vietnam Pro', system-ui, sans-serif;
+
+  --color-ink: #12323a;
+  --color-ink-soft: #2a4c53;
+  --color-azurite: #1f5f80;
+  --color-malachite: #2f7f68;
+  --color-ochre: #b9803c;
+  --color-mist: #eef5ef;
+  --color-cinnabar: #b93226;
+  --color-lantern: #ffc46b;
+  --color-moon: #f6ecd8;
+  --color-stone: #dcd5c1;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    font-family: var(--font-body);
+    color: var(--color-ink);
+    overflow-x: clip;
+    /* Same journey as the canvas, dawn to dusk. Seen before JS loads or without it. */
+    background: linear-gradient(
+      #f9dcc4 0,
+      #dcebe3 14%,
+      #b9dccb 40%,
+      #cfe0b8 62%,
+      #f0d18e 78%,
+      #35406f 90%,
+      #232b52 100%
+    );
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-cinnabar);
+    outline-offset: 4px;
+    border-radius: 4px;
+  }
+}
+
+@layer components {
+  /* One scene of the painting. The trail runs on the side the content leaves free. */
+  .scene {
+    position: relative;
+    display: flex;
+    align-items: center;
+    padding-inline: 1.25rem 5.5rem;
+    padding-block: 9rem;
+  }
+
+  .scene__content {
+    width: 100%;
+    max-width: 34rem;
+  }
+
+  .scene__title {
+    font-size: clamp(2.25rem, 5.4vw, 3.5rem);
+    font-weight: 700;
+    line-height: 1.02;
+    letter-spacing: -0.015em;
+  }
+
+  @media (min-width: 64rem) {
+    .scene {
+      padding-inline: 8vw;
+      padding-block: 13rem;
+    }
+
+    .scene[data-side='right'] {
+      justify-content: flex-end;
+    }
+  }
+
+  .button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 3rem;
+    padding: 0.6rem 1.35rem;
+    border-radius: 0.35rem;
+    font-weight: 600;
+    transition: background-color 0.2s, color 0.2s;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
