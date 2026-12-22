@@ -22,7 +22,7 @@ Everything is in `app/content/`:
 | File | Content |
 |---|---|
 | `profile.ts` | Name, introduction, email, links |
-| `projects.ts` | Projects. `href`, `links` and `image` are optional |
+| `projects.ts` | Projects, each one a manual to open. `cover` is its cloth colour. `href`, `links` and `image` are optional |
 | `skills.ts` | Skills. `usedIn` holds project `id`s |
 | `experience.ts` | Work history |
 | `disciple.ts` | What the disciple says |
@@ -37,7 +37,7 @@ app/
   components/              render only, take props
   composables/
     useStage.ts            the only frame loop: reads scroll and pointer, runs the disciple, draws the scenery
-    useSkillDrag.ts        drag or tap a skill into the furnace
+    useSkillDrag.ts        drag a skill into the furnace, or tap it to have it carried
   disciple/
     land.ts                where he can stand, and how to walk around the text
     mind.ts                what he decides to do: pastimes, chasing the visitor, helping out
@@ -62,15 +62,15 @@ The page is his world. He has a place on it, not a place on the screen, so he st
 
 - **Left alone**, he strolls to a free place and sweeps, trains, reads, meditates or sits.
 - **Left behind**, he is startled, then runs after the visitor and picks something to do nearby. Over long distances he takes the sword.
-- **Asked for help**, he drops what he is doing:
+- **Needed by a section**, he drops what he is doing:
 
 | Visitor | Disciple |
 |---|---|
-| Drags or taps a skill | Runs to the furnace, then fans the fire |
-| Reaches or hovers a project | Lights its lantern |
-| Hovers a link or button | Points at it |
-| Hovers an email link | Holds up a letter |
-| Clicks open ground | Comes over and sweeps up the petals |
+| Taps a skill, or the furnace | Runs over with the pill, throws it in and fans the fire |
+| Drags a skill | Runs to the furnace and gets ready, then fans the fire |
+| Reaches a project | Lights its lantern |
+
+He follows the screen, not the mouse: clicks on the ground, on links or on him do nothing to him. Only his eyes follow the pointer.
 
 With `prefers-reduced-motion` he simply stands in the current section.
 

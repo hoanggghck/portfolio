@@ -9,7 +9,7 @@ defineProps<{
 </script>
 
 <template>
-  <div class="furnace" :class="{ 'furnace--ready': ready }" :style="{ '--fire': color ?? '#ffb45e' }">
+  <span class="furnace" :class="{ 'furnace--ready': ready }" :style="{ '--fire': color ?? '#ffb45e' }">
     <svg viewBox="0 0 200 220" aria-hidden="true">
       <g :key="dropCount" :class="{ flare: dropCount > 0 }">
         <circle v-for="i in 5" :key="i" class="smoke" :cx="70 + i * 11" cy="52" :r="9 + (i % 3) * 4" :style="{ animationDelay: `${i * 0.09}s` }" />
@@ -31,11 +31,12 @@ defineProps<{
       </g>
       <path d="M58 112Q54 132 62 150M142 112Q146 132 138 150" fill="none" stroke="#9cc8b8" stroke-width="4" stroke-linecap="round" />
     </svg>
-  </div>
+  </span>
 </template>
 
 <style scoped>
 .furnace {
+  display: block;
   width: 11rem;
   transition: scale 0.25s;
 }

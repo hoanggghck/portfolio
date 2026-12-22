@@ -5,7 +5,7 @@ import type { Point } from './land'
 export type Activity =
   | 'idle' | 'wave' | 'startled' | 'pant'
   | 'sweep' | 'train' | 'read' | 'meditate' | 'sit'
-  | 'catch' | 'fan' | 'light' | 'point' | 'letter'
+  | 'catch' | 'feed' | 'fan' | 'light'
 
 export type DiscipleMode = Activity | 'run' | 'fly'
 
@@ -28,8 +28,10 @@ export interface DiscipleState {
   jump: number
   /** The side he works on: 1 is the right of the screen */
   side: 1 | -1
-  /** Unit vector from his shoulder to the thing he points at */
-  aim: Point
+  /** Colour of the pill he is carrying to the furnace */
+  pill: string | null
+  /** Where he throws the pill, in units of his own drawing */
+  toss: Point
   /** Where he looks, -1 to 1 on both axes */
   gaze: Point
   /** Seconds spent in the current mode */
@@ -37,6 +39,8 @@ export interface DiscipleState {
 }
 
 export const JUMP_TIME = 0.55
+/** From winding up until the pill is in the fire */
+export const FEED_TIME = 0.95
 
 const TOP_SPEED: Record<Pace, number> = { stroll: 125, run: 980, fly: 3000 }
 const SLOWEST: Record<Pace, number> = { stroll: 70, run: 190, fly: 260 }
@@ -47,7 +51,7 @@ const MAX_STEPS_PER_SECOND = 8
 export function createDisciple({ x, y }: Point): DiscipleState {
   return {
     mode: 'idle', x, y, vx: 0, vy: 0, phase: 0, facing: 1, turn: 0, jump: 0,
-    side: 1, aim: { x: 1, y: 0 }, gaze: { x: 0, y: 0 }, since: 0,
+    side: 1, pill: null, toss: { x: 0, y: 0 }, gaze: { x: 0, y: 0 }, since: 0,
   }
 }
 

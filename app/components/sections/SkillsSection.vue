@@ -1,21 +1,59 @@
 <script setup lang="ts">
 import type { Project, Skill } from '~/types/content'
 
-const props = defineProps<{ skills: Skill[]; projects: Project[] }>()
-const emit = defineEmits<{ grab: []; drop: [] }>()
+const props = defineProps<{
+  skills: Skill[]
+  projects: Project[]
+  /** Changes when the disciple has thrown a pill into the furnace */
+  fedCount: number
+}>()
+const emit = defineEmits<{ feed: [color: string]; grab: []; drop: [] }>()
 
 const furnace = useTemplateRef<HTMLElement>('furnace')
 const active = ref<Skill | null>(null)
+/** The pill the disciple is running with */
+const carried = ref<Skill | null>(null)
+const fire = ref<string | null>(null)
 const dropCount = ref(0)
 
-const { draggingId, isOverFurnace, onPointerDown, onClick } = useSkillDrag(
-  () => furnace.value,
-  (skill) => {
+const { draggingId, isOverFurnace, onPointerDown, onClick } = useSkillDrag({
+  furnace: () => furnace.value,
+  onGrab: () => {
+    carried.value = null
+    emit('grab')
+  },
+  onDrop: (skill) => {
     active.value = skill
-    dropCount.value++
+    flare(skill)
     emit('drop')
   },
-  () => emit('grab'),
+  onTap: send,
+})
+
+function flare(skill: Skill) {
+  fire.value = skill.color
+  dropCount.value++
+}
+
+/** The answer shows at once; the fire waits for the disciple. */
+function send(skill: Skill) {
+  active.value = skill
+  carried.value = skill
+  emit('feed', skill.color)
+}
+
+function sendNext() {
+  const at = props.skills.findIndex((skill) => skill.id === active.value?.id)
+  const next = props.skills[(at + 1) % props.skills.length]
+  if (next) send(next)
+}
+
+watch(
+  () => props.fedCount,
+  () => {
+    if (carried.value) flare(carried.value)
+    carried.value = null
+  },
 )
 
 const usedIn = computed(() => props.projects.filter((p) => active.value?.usedIn.includes(p.id)))
@@ -30,20 +68,20 @@ const usedIn = computed(() => props.projects.filter((p) => active.value?.usedIn.
           <button
             type="button"
             class="pill"
-            :class="{ 'pill--dragging': draggingId === skill.id, 'pill--active': active?.id === skill.id }"
+            :class="{ 'pill--dragging': draggingId === skill.id, 'pill--active': active?.id === skill.id, 'pill--carried': carried?.id === skill.id }"
             :style="{ '--pill': skill.color }"
             :aria-pressed="active?.id === skill.id"
             @pointerdown="onPointerDown($event, skill)"
-            @click="onClick($event, skill)"
+            @click="onClick(skill)"
           >
             {{ skill.name }}
           </button>
         </li>
       </ul>
       <div class="mt-9 flex flex-col gap-6 sm:flex-row sm:items-center sm:gap-8">
-        <div ref="furnace" data-spot="furnace" class="shrink-0">
-          <AlchemyFurnace :color="active?.color ?? null" :drop-count="dropCount" :ready="isOverFurnace" />
-        </div>
+        <button ref="furnace" type="button" data-spot="furnace" class="shrink-0 cursor-pointer self-start" aria-label="Refine the next skill" @click="sendNext">
+          <AlchemyFurnace :color="fire" :drop-count="dropCount" :ready="isOverFurnace" />
+        </button>
         <div class="min-h-32" aria-live="polite">
           <template v-if="active">
             <h3 class="text-2xl font-bold">{{ active.name }}</h3>
@@ -56,7 +94,7 @@ const usedIn = computed(() => props.projects.filter((p) => active.value?.usedIn.
               </template>.
             </p>
           </template>
-          <p v-else class="max-w-60 leading-relaxed">Drag a skill into the furnace, or tap it, to see where I use it.</p>
+          <p v-else class="max-w-60 leading-relaxed">Tap a skill, or the furnace, and the disciple throws it in. You’ll see where I use it.</p>
         </div>
       </div>
     </div>
@@ -85,6 +123,15 @@ const usedIn = computed(() => props.projects.filter((p) => active.value?.usedIn.
   height: 1.15rem;
   border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, #fff 0 12%, transparent 30%), var(--pill);
+}
+
+.pill::before {
+  transition: scale 0.2s;
+}
+
+/* The pill itself is in the disciple's hand */
+.pill--carried::before {
+  scale: 0;
 }
 
 .pill:hover {
