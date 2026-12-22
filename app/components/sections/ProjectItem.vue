@@ -1,15 +1,12 @@
 <script setup lang="ts">
 import type { Project } from '~/types/content'
 
-const props = defineProps<{ project: Project; discipleY: number }>()
-
-const item = useTemplateRef<HTMLElement>('item')
-const isLit = useReached(item, () => props.discipleY)
+defineProps<{ project: Project; lit: boolean }>()
 </script>
 
 <template>
-  <li :id="`project-${project.id}`" ref="item" class="grid scroll-mt-40 grid-cols-[2.5rem_1fr] gap-x-4 sm:grid-cols-[3.75rem_1fr] sm:gap-x-7">
-    <PaperLantern :lit="isLit" class="-mt-3 w-full" />
+  <li :id="`project-${project.id}`" data-spot-area class="grid scroll-mt-40 grid-cols-[2.5rem_1fr] gap-x-4 sm:grid-cols-[3.75rem_1fr] sm:gap-x-7">
+    <PaperLantern :lit="lit" data-spot="lantern" :data-spot-id="project.id" class="-mt-3 w-full" />
     <article>
       <h3 class="text-[clamp(1.7rem,3.4vw,2.4rem)] leading-tight font-bold">
         <a v-if="project.href" :href="project.href" class="underline decoration-cinnabar decoration-2 underline-offset-6">{{ project.title }}</a>

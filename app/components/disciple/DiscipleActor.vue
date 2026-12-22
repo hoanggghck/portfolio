@@ -106,6 +106,39 @@ defineExpose({
             <path d="M52.5 104Q70 109.5 87.5 104L88 110.5Q70 116 52 110.5Z" fill="#2c4a63" />
             <g data-part="sashTail"><path d="M58 110L52 127L58 128.5L61 119L63 128L68.5 126L64 110Z" fill="#2c4a63" stroke-width="1.6" /></g>
 
+            <!-- Tools, drawn from the point where his hand holds them -->
+            <g data-part="broom">
+              <path d="M0 -8V68" stroke="#22343f" stroke-width="6" />
+              <path d="M0 -8V68" stroke="#b98a45" stroke-width="3" />
+              <path d="M-4 64H4L13 90Q0 95 -13 90Z" fill="#dcab5c" />
+              <path d="M-3 72L-6 90M0 72V91M3 72L6 90" stroke="#94642c" stroke-width="1.5" />
+              <path d="M-5.500 69H5.500" stroke="#c8402f" stroke-width="4" />
+            </g>
+            <g data-part="blade">
+              <path d="M8 -4H52L62 0L52 4H8Z" fill="#cf9f62" />
+              <path d="M12 0H52" stroke="#8a5a30" stroke-width="1.5" />
+              <path d="M6 -9H10V9H6Z" fill="#8a5a30" />
+              <path d="M-7 -3H6V3H-7Z" fill="#6d4526" />
+              <path data-part="slash" d="M20 -46Q58 -34 60 6Q48 -20 20 -46Z" fill="#fffdf6" stroke="none" />
+            </g>
+            <g data-part="fan">
+              <path d="M0 6V-14" stroke="#22343f" stroke-width="6" />
+              <path d="M0 6V-14" stroke="#b98a45" stroke-width="3" />
+              <path d="M0 -10C-20 -14 -22 -38 0 -46C22 -38 20 -14 0 -10Z" fill="#8fbf7a" />
+              <path d="M0 -12V-42M0 -14L-11 -33M0 -14L11 -33" fill="none" stroke="#4d7f4a" stroke-width="1.6" />
+            </g>
+            <g data-part="taper">
+              <path d="M0 6V-24" stroke="#22343f" stroke-width="5.500" />
+              <path d="M0 6V-24" stroke="#cf9f62" stroke-width="2.600" />
+              <circle cy="-31" r="15" fill="#ffc46b" stroke="none" opacity=".35" />
+              <path data-part="flame" d="M0 -22C-7 -25 -6 -33 0 -41C6 -33 7 -25 0 -22Z" fill="#ff9d3c" stroke="#c8402f" stroke-width="1.6" />
+            </g>
+            <g data-part="letter">
+              <path d="M-17 -20H17V4H-17Z" fill="#fffdf6" />
+              <path d="M-17 -20L0 -6L17 -20" fill="none" />
+              <circle cy="-6" r="3.6" fill="#c8402f" stroke-width="1.4" />
+            </g>
+
             <path data-part="armL" fill="#5fb3c8" />
             <g data-part="handL">
               <circle cy="4" r="4.7" fill="#f7cfa9" />
@@ -115,6 +148,13 @@ defineExpose({
             <g data-part="handR">
               <circle cy="4" r="4.7" fill="#f7cfa9" />
               <path d="M-8.5 -3Q0 0 8.5 -3L8.7 1Q0 4.2 -8.7 1Z" fill="#fbf7ea" stroke-width="1.6" />
+            </g>
+
+            <g data-part="book">
+              <path d="M-22 -9Q-10 -14 0 -8Q10 -14 22 -9V9Q10 4 0 10Q-10 4 -22 9Z" fill="#2c4a63" />
+              <path d="M-19 -10Q-9 -14 0 -8Q9 -14 19 -10V5Q9 2 0 8Q-9 2 -19 5Z" fill="#fbf7ea" stroke-width="1.6" />
+              <path d="M0 -8V8M-14 -6Q-9 -8 -4 -5M-14 -1Q-9 -3 -4 0M14 -6Q9 -8 4 -5M14 -1Q9 -3 4 0" fill="none" stroke="#8d9aa2" stroke-width="1.4" />
+              <path data-part="page" d="M0 -8Q10 -14 19 -10V5Q9 2 0 8Z" fill="#fffdf6" stroke-width="1.4" />
             </g>
 
             <!-- Sword-nurturing gourd -->
@@ -183,6 +223,15 @@ defineExpose({
           </g>
         </g>
 
+        <g data-part="alert" stroke="#22343f" stroke-width="2" stroke-linejoin="round">
+          <path d="M66 -34H76L73.500 -12H68.500Z" fill="#c8402f" />
+          <circle cx="71" cy="-5" r="3.600" fill="#c8402f" />
+        </g>
+        <g data-part="sweat" fill="#9fdcf0" stroke="#22343f" stroke-width="1.6" stroke-linejoin="round">
+          <path d="M104 30C109 36 109 42 104 42S99 36 104 30Z" />
+          <path d="M34 36C38 41 38 46 34 46S30 41 34 36Z" />
+        </g>
+
         <g data-part="swordletA" stroke-linejoin="round">
           <path d="M0 -17L3 -11V7H-3V-11Z" fill="#fffdf6" stroke="#35809c" stroke-width="1.8" />
           <path d="M-5.5 7H5.500M0 8V14" stroke="#2c4a63" stroke-width="2.8" />
@@ -203,7 +252,7 @@ defineExpose({
   z-index: 20;
   width: 140px;
   height: 170px;
-  /* Placed by useStage: the point between his feet sits on the trail */
+  /* Placed by useStage: this is the point between his feet */
   transform-origin: 70px 158px;
   will-change: transform;
   visibility: hidden;

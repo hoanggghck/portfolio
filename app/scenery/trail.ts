@@ -20,7 +20,7 @@ export interface Trail {
   at(y: number): TrailPoint
 }
 
-/** Builds the winding stone path. x is a function of y, so scrolling maps straight onto it. */
+/** Builds the winding stone path. Scenery only: the disciple walks wherever he likes. */
 export function buildTrail(layout: PageLayout): Trail {
   const { width, height, viewport, compact, slots } = layout
   // On phones the pavilion sits under the first text block, however tall that is

@@ -2,6 +2,7 @@
 import type { Project, Skill } from '~/types/content'
 
 const props = defineProps<{ skills: Skill[]; projects: Project[] }>()
+const emit = defineEmits<{ grab: []; drop: [] }>()
 
 const furnace = useTemplateRef<HTMLElement>('furnace')
 const active = ref<Skill | null>(null)
@@ -12,7 +13,9 @@ const { draggingId, isOverFurnace, onPointerDown, onClick } = useSkillDrag(
   (skill) => {
     active.value = skill
     dropCount.value++
+    emit('drop')
   },
+  () => emit('grab'),
 )
 
 const usedIn = computed(() => props.projects.filter((p) => active.value?.usedIn.includes(p.id)))
@@ -38,7 +41,7 @@ const usedIn = computed(() => props.projects.filter((p) => active.value?.usedIn.
         </li>
       </ul>
       <div class="mt-9 flex flex-col gap-6 sm:flex-row sm:items-center sm:gap-8">
-        <div ref="furnace" class="shrink-0">
+        <div ref="furnace" data-spot="furnace" class="shrink-0">
           <AlchemyFurnace :color="active?.color ?? null" :drop-count="dropCount" :ready="isOverFurnace" />
         </div>
         <div class="min-h-32" aria-live="polite">

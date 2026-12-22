@@ -1,64 +1,88 @@
 # Portfolio
 
-Trang portfolio một trang, viết bằng Nuxt 4, Vue 3, TypeScript và Tailwind CSS 4. Nền rừng núi vẽ bằng canvas 2D, tiểu đồng là SVG có khớp. Không có file ảnh và không dùng thư viện animation.
+A one-page portfolio built with Nuxt 4, Vue 3, TypeScript and Tailwind CSS 4. The mountain scenery is drawn on a 2D canvas and the little disciple is a jointed SVG. There are no image files and no animation library.
 
-## Chạy
+## Run
 
-Cần Node 22 trở lên.
+Needs Node 22 or newer.
 
 ```bash
 npm install
 npm run dev        # http://localhost:3000
 npm run typecheck
-npm run generate   # xuất trang tĩnh ra .output/public
+npm run generate   # static site in .output/public
 ```
 
-Thư mục `.output/public` đưa lên host tĩnh nào cũng được (Vercel, Cloudflare, Netlify).
+Any static host can serve `.output/public` (Vercel, Cloudflare, Netlify).
 
-## Sửa nội dung
+## Edit the content
 
-Tất cả nằm trong `app/content/`:
+Everything is in `app/content/`:
 
-| File | Nội dung |
+| File | Content |
 |---|---|
-| `profile.ts` | Tên, câu giới thiệu, email, link |
-| `projects.ts` | Các project. Có thể thêm `href` và `image` |
-| `skills.ts` | Kỹ năng. `usedIn` là `id` của project |
-| `experience.ts` | Kinh nghiệm làm việc |
-| `disciple.ts` | Lời thoại của tiểu đồng |
+| `profile.ts` | Name, introduction, email, links |
+| `projects.ts` | Projects. `href` and `image` are optional |
+| `skills.ts` | Skills. `usedIn` holds project `id`s |
+| `experience.ts` | Work history |
+| `disciple.ts` | What the disciple says |
 
-Tìm `TODO` để thấy những chỗ còn là dữ liệu mẫu.
+Search for `TODO` to find the entries that are still sample data.
 
-## Cấu trúc
+## Structure
 
 ```
 app/
-  content/                 nội dung trang
-  components/              chỉ render, nhận props
+  content/                 page content
+  components/              render only, take props
   composables/
-    useStage.ts            vòng lặp khung hình duy nhất: đọc scroll, di chuyển tiểu đồng, vẽ nền
-    useSkillDrag.ts        kéo hoặc chạm kỹ năng vào lò
-    useReached.ts          tiểu đồng đã đi qua phần tử chưa (đèn lồng)
+    useStage.ts            the only frame loop: reads scroll and pointer, runs the disciple, draws the scenery
+    useSkillDrag.ts        drag or tap a skill into the furnace
   disciple/
-    motion.ts              trạng thái và tốc độ, không đụng DOM
-    rig.ts                 biến trạng thái thành tư thế
+    land.ts                where he can stand, and how to walk around the text
+    mind.ts                what he decides to do: pastimes, chasing the visitor, helping out
+    motion.ts              speed, turning and legs, no DOM
+    rig.ts                 turns the state into a pose
+    dust.ts                dust behind his heels
   scenery/
-    palette.ts             màu theo thời gian trong ngày
-    layout.ts              đo vị trí chữ để cây cối tránh ra
-    trail.ts               con đường đá
-    world.ts               đặt đồi, cây, đá, thác, làng
-    painter.ts             vẽ từng khung hình
+    palette.ts             colours by time of day
+    layout.ts              measures text and `data-spot` elements
+    trail.ts               the stone path (scenery only)
+    world.ts               places hills, trees, rocks, waterfall and village
+    painter.ts             draws each frame
     plants.ts landmarks.ts shapes.ts particles.ts
 ```
 
-## Chỉnh nhanh
+## How the disciple behaves
 
-| Muốn đổi | Sửa ở |
+The page is his world. He has a place on it, not a place on the screen, so he stays where he is when the page scrolls.
+
+- **Left alone**, he strolls to a free place and sweeps, trains, reads, meditates or sits.
+- **Left behind**, he is startled, then runs after the visitor and picks something to do nearby. Over long distances he takes the sword.
+- **Asked for help**, he drops what he is doing:
+
+| Visitor | Disciple |
 |---|---|
-| Tốc độ chạy, lúc nào bay kiếm, lúc nào ngồi thiền | Các hằng số đầu `disciple/motion.ts` |
-| Kích thước tiểu đồng | `scaleOf` trong `composables/useStage.ts` |
-| Màu bình minh, ban ngày, hoàng hôn, tối | `TONES` trong `scenery/palette.ts` |
-| Loại cây theo từng đoạn | `pickPlant` trong `scenery/world.ts` |
-| Hình tiểu đồng | SVG trong `components/disciple/DiscipleActor.vue` |
+| Drags or taps a skill | Runs to the furnace, then fans the fire |
+| Reaches or hovers a project | Lights its lantern |
+| Hovers a link or button | Points at it |
+| Hovers an email link | Holds up a letter |
+| Clicks open ground | Comes over and sweeps up the petals |
 
-Mỗi section có `data-scene`, `data-side` và một khối `data-scene-content`. Con đường tự chạy sang phía không có chữ. Thêm section mới thì thêm tên của nó vào `SceneId` trong `scenery/layout.ts`.
+With `prefers-reduced-motion` he simply stands in the current section.
+
+## Quick changes
+
+| To change | Edit |
+|---|---|
+| Running, strolling and flying speed | Constants at the top of `disciple/motion.ts` |
+| When he feels left behind, how fast he reacts, when he flies | Constants at the top of `disciple/mind.ts` |
+| Pastimes per section, and how long they last | `PASTIMES` and `SECONDS` in `disciple/mind.ts` |
+| Size of the disciple | `scaleOf` in `composables/useStage.ts` |
+| Colours of dawn, day, sunset and night | `TONES` in `scenery/palette.ts` |
+| Trees per stretch | `pickPlant` in `scenery/world.ts` |
+| Drawing of the disciple | SVG in `components/disciple/DiscipleActor.vue` |
+
+Every section has `data-scene`, `data-side` and one `data-scene-content` block. The path and the disciple keep clear of that block. For a new section, add its name to `SceneId` in `scenery/layout.ts` and to `PASTIMES`.
+
+To let him use a page element, give it `data-spot="furnace | lantern | perch"`. What he does there is in `errandAt` in `disciple/mind.ts`.

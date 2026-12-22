@@ -9,7 +9,7 @@ defineProps<{ jobs: Job[] }>()
     <div data-scene-content class="scene__content">
       <h2 id="experience-title" class="scene__title">Experience</h2>
       <ol class="mt-10 space-y-9">
-        <li v-for="job in jobs" :key="job.company" class="stele">
+        <li v-for="(job, i) in jobs" :key="job.company" class="stele" :data-spot="i === 0 ? 'perch' : undefined">
           <p class="font-display text-xl font-bold">{{ job.from }} to {{ job.to }}</p>
           <h3 class="mt-1 text-2xl leading-tight font-bold">{{ job.role }}</h3>
           <p class="mt-1 font-semibold">{{ job.company }}</p>
