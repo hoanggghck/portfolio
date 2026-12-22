@@ -51,7 +51,7 @@ const usedIn = computed(() => props.projects.filter((p) => active.value?.usedIn.
             <p v-if="usedIn.length" class="mt-1.5 leading-relaxed">
               Used in
               <template v-for="(project, i) in usedIn" :key="project.id">
-                <template v-if="i > 0"> and </template>
+                <template v-if="i > 0">{{ i === usedIn.length - 1 ? ' and ' : ', ' }}</template>
                 <a :href="`#project-${project.id}`" class="font-semibold underline decoration-cinnabar decoration-2 underline-offset-4">{{ project.title }}</a>
               </template>.
             </p>

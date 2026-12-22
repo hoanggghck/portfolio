@@ -1,5 +1,6 @@
 import { createRng } from './math'
 import { css, toneAt } from './palette'
+import { gustAt } from './wind'
 import type { World } from './world'
 
 interface Particle {
@@ -46,7 +47,7 @@ export function createParticles(width: number, height: number, count: number): P
   return {
     update(dt, time, pointer, scrolled) {
       for (const p of particles) {
-        const windX = 16 + Math.sin(time * 0.5 + p.phase) * 22
+        const windX = 16 + Math.sin(time * 0.5 + p.phase) * 22 + gustAt(time, p.x) * 260
         const windY = 20 + Math.cos(time * 0.8 + p.phase) * 10
         p.vx += (windX - p.vx) * dt * 1.6
         p.vy += (windY - p.vy) * dt * 1.6

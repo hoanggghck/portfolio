@@ -6,6 +6,7 @@ import { poseDisciple, type Rig } from '~/disciple/rig'
 import { hitsText, measurePage } from '~/scenery/layout'
 import { paintWorld } from '~/scenery/painter'
 import { createParticles, type ParticleField, type Pointer } from '~/scenery/particles'
+import { createWildlife, type Creature, type Scene } from '~/scenery/wildlife'
 import { buildWorld, type World } from '~/scenery/world'
 import { discipleLines } from '~/content/disciple'
 
@@ -40,6 +41,7 @@ export function useStage(refs: StageRefs) {
   let rig: Rig | null = null
   let disciple: DiscipleState | null = null
   let particles: ParticleField | null = null
+  let wildlife: Required<Creature> | null = null
   let frameId = 0
   let last = 0
   let lastScroll = 0
@@ -106,6 +108,7 @@ export function useStage(refs: StageRefs) {
     canvas.height = Math.round(layout.viewport * density)
     world = buildWorld(ctx, layout)
     land = surveyLand(world, scaleOf(world))
+    wildlife = createWildlife(world, land)
     particles = createParticles(layout.width, layout.viewport, layout.compact ? 14 : 30)
     lastScroll = window.scrollY
     disciple ??= createDisciple({ x: 0, y: 0 })
@@ -158,7 +161,7 @@ export function useStage(refs: StageRefs) {
 
   function frame(now: number) {
     frameId = 0
-    if (!ctx || !world || !land || !disciple || !particles) return
+    if (!ctx || !world || !land || !disciple || !particles || !wildlife) return
     const reduced = isReduced()
     const dt = Math.min(0.05, (now - last) / 1000 || 0.016)
     last = now
@@ -178,7 +181,10 @@ export function useStage(refs: StageRefs) {
 
     const density = ctx.canvas.width / world.layout.width
     ctx.setTransform(density, 0, 0, density, 0, 0)
-    paintWorld(ctx, world, { scroll, time, dt, pointer })
+    const scene: Scene = { scroll, time, dt, pointer, viewport: world.layout.viewport, walker: disciple }
+    paintWorld(ctx, world, scene)
+    if (!reduced) wildlife.update(scene)
+    wildlife.draw(ctx, scene)
     if (!reduced) {
       dust.draw(ctx, world, scroll, dt)
       particles.update(dt, time, pointer, scroll - lastScroll)
@@ -259,6 +265,7 @@ export function useStage(refs: StageRefs) {
     const target = event.target as Element | null
     if (target?.closest('a, button')) return
     particles?.burst(event.clientX, event.clientY)
+    if (!isReduced()) wildlife?.touch(event.clientX, event.clientY + window.scrollY)
     if (!land || !disciple || isReduced()) return
     // The petals land on open ground: he comes over to sweep them up
     const place = { x: event.clientX, y: event.clientY + window.scrollY }

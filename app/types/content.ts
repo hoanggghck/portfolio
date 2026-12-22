@@ -1,3 +1,8 @@
+export interface Link {
+  label: string
+  href: string
+}
+
 export interface Profile {
   name: string
   role: string
@@ -5,7 +10,7 @@ export interface Profile {
   intro: string
   about: string[]
   email: string
-  links: { label: string; href: string }[]
+  links: Link[]
 }
 
 export interface Project {
@@ -15,6 +20,8 @@ export interface Project {
   detail: string
   stack: string[]
   href?: string
+  /** Code and demos, shown under the project */
+  links?: Link[]
   /** Path under /public, e.g. "/projects/salon.webp" */
   image?: string
 }
