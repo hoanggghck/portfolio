@@ -13,13 +13,26 @@ export interface Slot {
   contentBottom: number
 }
 
+export type SpotKind = 'furnace' | 'lantern' | 'perch'
+
+/** A page element the disciple can do something with, marked with `data-spot`. */
+export interface Spot {
+  kind: SpotKind
+  id: string
+  left: number
+  right: number
+  top: number
+  bottom: number
+}
+
 export interface PageLayout {
   width: number
   height: number
   viewport: number
-  /** Phones and small tablets: the trail stays at the right edge */
+  /** Phones and small tablets: only a strip at the right edge is free of text */
   compact: boolean
   slots: Slot[]
+  spots: Spot[]
 }
 
 /** `viewport` is the tallest the screen gets, so a phone's address bar never moves the scenery. */
@@ -41,12 +54,25 @@ export function measurePage(root: HTMLElement, viewport: number): PageLayout {
       contentBottom: inner.bottom + scrollY,
     }
   })
+  const spots = [...root.querySelectorAll<HTMLElement>('[data-spot]')].map((el): Spot => {
+    const box = el.getBoundingClientRect()
+    const kind = el.dataset.spot as SpotKind
+    return {
+      kind,
+      id: el.dataset.spotId ?? kind,
+      left: box.left,
+      right: box.right,
+      top: box.top + scrollY,
+      bottom: box.bottom + scrollY,
+    }
+  })
   return {
     width,
     height: document.documentElement.scrollHeight,
     viewport,
     compact: width < 1024,
     slots,
+    spots,
   }
 }
 

@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import type { Project } from '~/types/content'
 
-defineProps<{ projects: Project[]; discipleY: number }>()
+defineProps<{
+  projects: Project[]
+  /** Ids of the projects whose lantern the disciple has lit */
+  lit: ReadonlySet<string>
+}>()
 </script>
 
 <template>
@@ -9,7 +13,7 @@ defineProps<{ projects: Project[]; discipleY: number }>()
     <div data-scene-content class="scene__content">
       <h2 id="work-title" class="scene__title">Projects</h2>
       <ul class="mt-12 space-y-20 lg:space-y-28">
-        <ProjectItem v-for="project in projects" :key="project.id" :project="project" :disciple-y="discipleY" />
+        <ProjectItem v-for="project in projects" :key="project.id" :project="project" :lit="lit.has(project.id)" />
       </ul>
     </div>
   </section>

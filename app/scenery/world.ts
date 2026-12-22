@@ -56,6 +56,8 @@ export interface World {
   ridges: Ridge[]
   heroClouds: Cloud[]
   hills: Hill[]
+  /** Height of the first hill at x. Above it there is only sky. */
+  summitAt(x: number): number
   waterfall: Waterfall | null
   river: { top: number }
   /** Drawn after the trail, so the trail runs under its roof */
@@ -135,6 +137,7 @@ export function buildWorld(ctx: CanvasRenderingContext2D, layout: PageLayout): W
 
   // Hills, from the summit down to the river
   const hills: Hill[] = []
+  let summitAt = (_x: number): number => trail.startY
   const spacing = compact ? 210 : 290
   const firstY = trail.startY
   const lastY = river.top - viewport * 0.1
@@ -155,6 +158,8 @@ export function buildWorld(ctx: CanvasRenderingContext2D, layout: PageLayout): W
       const drop = smoothstep(flat, 1, away) * viewport * (compact ? 0.1 : 0.27)
       return y - 6 + drop + wave * 0.35 * smoothstep(flat, 0.5, away)
     }
+
+    if (isSummit) summitAt = crest
 
     const tone = toneAt(stops, y + 60)
     const shape = new Path2D()
@@ -278,6 +283,7 @@ export function buildWorld(ctx: CanvasRenderingContext2D, layout: PageLayout): W
     ridges,
     heroClouds,
     hills,
+    summitAt,
     waterfall,
     river,
     gate,

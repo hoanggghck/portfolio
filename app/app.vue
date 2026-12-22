@@ -8,7 +8,7 @@ const page = useTemplateRef<HTMLElement>('page')
 const scenery = useTemplateRef('scenery')
 const actor = useTemplateRef('actor')
 
-const { line, bubbleSide, discipleY, poke } = useStage({
+const { line, bubbleSide, lit, poke, callToFurnace, stokeFire } = useStage({
   page: () => page.value,
   canvas: () => scenery.value?.canvas ?? null,
   actor: () => actor.value?.root ?? null,
@@ -31,8 +31,8 @@ useSeoMeta({
     <SiteNav :name="profile.name" />
     <HeroSection :profile="profile" />
     <AboutSection :paragraphs="profile.about" />
-    <SkillsSection :skills="skills" :projects="projects" />
-    <WorkSection :projects="projects" :disciple-y="discipleY" />
+    <SkillsSection :skills="skills" :projects="projects" @grab="callToFurnace" @drop="stokeFire" />
+    <WorkSection :projects="projects" :lit="lit" />
     <ExperienceSection :jobs="jobs" />
     <ContactSection :profile="profile" />
   </main>

@@ -1,15 +1,23 @@
 import { clamp } from '~/scenery/math'
-import type { Trail } from '~/scenery/trail'
+import type { Point } from './land'
 
-export type DiscipleMode = 'idle' | 'run' | 'fly' | 'meditate' | 'wave'
+/** What he does while his feet stand still */
+export type Activity =
+  | 'idle' | 'wave' | 'startled' | 'pant'
+  | 'sweep' | 'train' | 'read' | 'meditate' | 'sit'
+  | 'catch' | 'fan' | 'light' | 'point' | 'letter'
+
+export type DiscipleMode = Activity | 'run' | 'fly'
+
+export type Pace = 'stroll' | 'run' | 'fly'
 
 export interface DiscipleState {
   mode: DiscipleMode
-  /** Position on the page */
+  /** Where his feet are, on the page */
   x: number
   y: number
-  /** Speed along the trail, positive when going down */
-  speed: number
+  vx: number
+  vy: number
   /** Leg cycle in radians. Grows with distance walked, so feet never slide. */
   phase: number
   /** 1 shows the face, -1 shows the back */
@@ -18,107 +26,86 @@ export interface DiscipleState {
   turn: number
   /** Seconds left in a jump */
   jump: number
-  stillFor: number
+  /** The side he works on: 1 is the right of the screen */
+  side: 1 | -1
+  /** Unit vector from his shoulder to the thing he points at */
+  aim: Point
+  /** Where he looks, -1 to 1 on both axes */
+  gaze: Point
+  /** Seconds spent in the current mode */
+  since: number
 }
 
 export const JUMP_TIME = 0.55
 
-const STOP_DISTANCE = 1.5
-const CATCH_UP = 5.5
-const MAX_RUN = 1500
-/** Share of the screen he may fall behind before he takes the sword */
-const FLY_AT = 0.5
-const LAND_AT = 0.05
-const FLY_CATCH_UP = 4.2
-const MAX_STEPS_PER_SECOND = 9
-const TURN_TO_VIEWER_AFTER = 0.45
-const MEDITATE_AFTER = 9
+const TOP_SPEED: Record<Pace, number> = { stroll: 125, run: 980, fly: 3000 }
+const SLOWEST: Record<Pace, number> = { stroll: 70, run: 190, fly: 260 }
+/** Speed per pixel left to go: high values brake late */
+const EAGERNESS: Record<Pace, number> = { stroll: 2.4, run: 3, fly: 4.6 }
+const MAX_STEPS_PER_SECOND = 8
 
-export interface MotionInput {
-  scroll: number
-  viewport: number
-  pageHeight: number
-  trail: Trail
-  /** Size of the drawing on screen, 1 = 140 x 170 px */
-  scale: number
-  reducedMotion: boolean
+export function createDisciple({ x, y }: Point): DiscipleState {
+  return {
+    mode: 'idle', x, y, vx: 0, vy: 0, phase: 0, facing: 1, turn: 0, jump: 0,
+    side: 1, aim: { x: 1, y: 0 }, gaze: { x: 0, y: 0 }, since: 0,
+  }
 }
 
-export function targetY({ scroll, viewport, pageHeight, trail }: MotionInput) {
-  const progress = clamp(scroll / Math.max(1, pageHeight - viewport), 0, 1)
-  return clamp(scroll + viewport * (0.58 + progress * 0.1), trail.startY + 6, trail.endY)
+export function setMode(s: DiscipleState, mode: DiscipleMode) {
+  if (s.mode === mode) return
+  s.mode = mode
+  s.since = 0
 }
 
-export function createDisciple(input: MotionInput): DiscipleState {
-  const y = targetY(input)
-  return { mode: 'idle', x: input.trail.at(y).x, y, speed: 0, phase: 0, facing: 1, turn: 0, jump: 0, stillFor: 0 }
+export const speedOf = (s: DiscipleState) => Math.hypot(s.vx, s.vy)
+
+/** Follows the path for one frame and drops the points he has passed. True once he is there. */
+export function travel(s: DiscipleState, path: Point[], pace: Pace, scale: number, dt: number): boolean {
+  // Cut corners when fast, like anyone in a hurry
+  while (path.length > 1 && Math.hypot(path[0]!.x - s.x, path[0]!.y - s.y) < Math.max(10, speedOf(s) * 0.09)) path.shift()
+  const next = path[0]
+  if (!next) return true
+
+  let left = Math.hypot(next.x - s.x, next.y - s.y)
+  const gap = left
+  for (let i = 1; i < path.length; i++) left += Math.hypot(path[i]!.x - path[i - 1]!.x, path[i]!.y - path[i - 1]!.y)
+
+  const size = pace === 'stroll' ? scale / 0.8 : 1
+  const speed = clamp(left * EAGERNESS[pace], SLOWEST[pace], TOP_SPEED[pace]) * size
+  if (path.length === 1 && gap <= Math.max(1, speed * dt)) {
+    s.x = next.x
+    s.y = next.y
+    path.length = 0
+    return true
+  }
+  // Legs need a moment to change direction, except for the last few steps
+  const grip = left < 50 ? 1 : Math.min(1, dt * (pace === 'fly' ? 7 : 9))
+  s.vx += (((next.x - s.x) / gap) * speed - s.vx) * grip
+  s.vy += (((next.y - s.y) / gap) * speed - s.vy) * grip
+  s.x += s.vx * dt
+  s.y += s.vy * dt
+
+  const pacePerSecond = speedOf(s)
+  if (pacePerSecond > 1) {
+    const heading = s.vx / pacePerSecond
+    s.turn += (heading - s.turn) * Math.min(1, dt * 11)
+    // The gap between the two limits keeps him from flickering on a sideways run
+    if (s.vy < -0.45 * pacePerSecond) s.facing = -1
+    else if (s.vy > -0.25 * pacePerSecond) s.facing = 1
+    s.phase += Math.min(((pacePerSecond * dt) / (46 * scale)) * Math.PI, MAX_STEPS_PER_SECOND * Math.PI * dt)
+  }
+  setMode(s, pace === 'fly' ? 'fly' : 'run')
+  return false
 }
 
-/** Moves the disciple one frame forward. Pure logic, no DOM. */
-export function stepDisciple(s: DiscipleState, input: MotionInput, dt: number) {
-  const { trail, viewport, scroll, scale } = input
-  const target = targetY(input)
-  const gap = target - s.y
-
-  if (input.reducedMotion) {
-    s.y = target
-    s.x = trail.at(target).x
-    s.mode = target >= trail.endY - 2 ? 'wave' : 'idle'
-    return
-  }
-
-  s.jump = Math.max(0, s.jump - dt)
-  const flying = Math.abs(gap) > viewport * (s.mode === 'fly' ? LAND_AT : FLY_AT)
-
-  let step: number
-  if (flying) {
-    step = gap * Math.min(1, FLY_CATCH_UP * dt)
-  } else if (Math.abs(gap) < STOP_DISTANCE) {
-    step = 0
-  } else {
-    // The trail is longer than the page is tall, so side stretches cost speed
-    const { slope } = trail.at(s.y)
-    const speed = clamp(gap * CATCH_UP, -MAX_RUN, MAX_RUN)
-    step = (speed * dt) / Math.sqrt(Math.hypot(1, slope))
-    if (Math.abs(step) > Math.abs(gap)) step = gap
-  }
-
-  // Never let him leave the screen
-  const highest = Math.max(trail.startY, scroll + viewport * 0.12)
-  const lowest = Math.max(highest, Math.min(trail.endY, scroll + viewport * 0.93))
-  const y = clamp(s.y + step, highest, lowest)
-  step = y - s.y
-  s.y = y
-
-  const { x, slope } = trail.at(s.y)
-  const oldX = s.x
-  s.x = flying ? s.x + (x - s.x) * Math.min(1, dt * 7) : s.x + (x - s.x) * Math.min(1, dt * 22)
-  const walked = Math.hypot(step, s.x - oldX)
-  s.speed = dt > 0 ? (Math.sign(step) * walked) / dt : 0
-
-  const moving = Math.abs(step) > 0.05
-  if (moving) {
-    s.stillFor = 0
-    s.facing = step > 0 ? 1 : -1
-    const heading = (Math.sign(step) * slope) / Math.hypot(1, slope)
-    s.turn += (heading - s.turn) * Math.min(1, dt * 10)
-    const stride = 46 * scale
-    s.phase += Math.min((walked / stride) * Math.PI, MAX_STEPS_PER_SECOND * Math.PI * dt)
-  } else {
-    s.stillFor += dt
-    s.turn += (0 - s.turn) * Math.min(1, dt * 6)
-    if (s.stillFor > TURN_TO_VIEWER_AFTER) s.facing = 1
-  }
-
-  if (flying) s.mode = 'fly'
-  else if (moving) s.mode = 'run'
-  else if (s.stillFor < 0.12 && s.mode === 'run') s.mode = 'run'
-  else if (s.y >= trail.endY - 3) s.mode = 'wave'
-  else if (s.stillFor > MEDITATE_AFTER) s.mode = 'meditate'
-  else s.mode = 'idle'
+/** Feet on the ground, facing the visitor. */
+export function stand(s: DiscipleState, dt: number) {
+  s.vx = 0
+  s.vy = 0
+  s.turn += (0 - s.turn) * Math.min(1, dt * 9)
+  s.facing = 1
 }
 
 export function jump(s: DiscipleState) {
-  s.stillFor = 0
   if (!s.jump) s.jump = JUMP_TIME
 }

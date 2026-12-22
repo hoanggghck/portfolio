@@ -4,7 +4,7 @@ const DRAG_START = 6
 const FLIGHT_TIME = 520
 
 /** Lets a pill be dragged (mouse) or tapped (touch, keyboard) into the furnace. */
-export function useSkillDrag(furnace: () => HTMLElement | null, onDrop: (skill: Skill) => void) {
+export function useSkillDrag(furnace: () => HTMLElement | null, onDrop: (skill: Skill) => void, onGrab: () => void) {
   const draggingId = ref<string | null>(null)
   const isOverFurnace = ref(false)
   let start = { x: 0, y: 0 }
@@ -26,6 +26,7 @@ export function useSkillDrag(furnace: () => HTMLElement | null, onDrop: (skill: 
       const dx = e.clientX - start.x
       const dy = e.clientY - start.y
       if (!moved && Math.hypot(dx, dy) < DRAG_START) return
+      if (!moved) onGrab()
       moved = true
       draggingId.value = skill.id
       isOverFurnace.value = overFurnace(e.clientX, e.clientY)
@@ -54,6 +55,7 @@ export function useSkillDrag(furnace: () => HTMLElement | null, onDrop: (skill: 
       moved = false
       return
     }
+    onGrab()
     const target = furnace()?.getBoundingClientRect()
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (target && !reduced) {
