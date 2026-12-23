@@ -22,7 +22,8 @@ Everything is in `app/content/`:
 | File | Content |
 |---|---|
 | `profile.ts` | Name, introduction, email, links |
-| `projects.ts` | Projects, each one a manual to open. `cover` is its cloth colour. `href`, `links` and `image` are optional |
+| `projects.ts` | Projects, each one a manual to open. `cover` is its cloth colour. `repo` is its public GitHub address. `href`, `links` and `image` are optional |
+| `blueprints/` | The architecture of each project: folders, diagram and a walk through the code. Required like `repo`, so only projects with public source code can be listed |
 | `skills.ts` | Skills. `usedIn` holds project `id`s |
 | `experience.ts` | Work history |
 | `disciple.ts` | What the disciple says |
@@ -35,6 +36,8 @@ Search for `TODO` to find the entries that are still sample data.
 app/
   content/                 page content
   components/              render only, take props
+  blueprint/
+    layout.ts              places the boxes, lines and frames of a diagram, no DOM
   composables/
     useStage.ts            the only frame loop: reads scroll and pointer, runs the disciple, draws the scenery
     useSkillDrag.ts        drag a skill into the furnace, or tap it to have it carried
@@ -55,6 +58,15 @@ app/
     wind.ts                gusts that bend the trees and carry the petals
     wildlife.ts            runs everything alive: deer.ts butterflies.ts river.ts wishes.ts
 ```
+
+## Draw the architecture of a project
+
+A blueprint is plain data, there is no diagram library. Boxes sit on rows and on a grid of 12 columns; the lines find their own way.
+
+- Read the source first. Every path in `folders` and `walk` must exist on `main`, because it links to GitHub.
+- Keep to five rows and five steps, so both pages fit without scrolling.
+- A line goes to the next row, or to the right within a row.
+- Name every box in at least one step. A tap on a box jumps to a step that has it.
 
 ## How the disciple behaves
 

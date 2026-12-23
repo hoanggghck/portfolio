@@ -1,4 +1,9 @@
 import type { Project } from '~/types/content'
+import { blog } from './blueprints/blog'
+import { ecommerce } from './blueprints/ecommerce'
+import { game } from './blueprints/game'
+import { monorepo } from './blueprints/monorepo'
+import { portfolio } from './blueprints/portfolio'
 
 export const projects: Project[] = [
   {
@@ -7,22 +12,14 @@ export const projects: Project[] = [
     title: 'TechCorp monorepo',
     summary: 'Four apps for one company, built from the same shared packages.',
     detail:
-      'Three React dashboards and a Next.js landing page share their components, types and theme, and Turborepo builds them in the right order. It is frontend only, so the data is mocked.',
+      'Three React dashboards and a Next.js landing page share their components, icons and theme, and Turborepo builds them in the right order. It is frontend only, so the data is mocked.',
     stack: ['React 19', 'Next.js 16', 'Turborepo', 'TypeScript', 'Tailwind CSS'],
+    repo: 'https://github.com/hoanggghck/Monorepo',
     links: [
-      { label: 'Code', href: 'https://github.com/hoanggghck/Monorepo' },
       { label: 'Admin demo', href: 'https://admin-dashboard-nu-nine-96.vercel.app/' },
       { label: 'Finance demo', href: 'https://payment-dashboard-puce.vercel.app/' },
     ],
-  },
-  {
-    id: 'scheduler',
-    cover: '#2c6a58',
-    title: 'Scheduler grid',
-    summary: 'A booking calendar with 15-minute slots that you drag, drop and resize.',
-    detail:
-      'Only the visible cells are in the DOM, so drop targets are worked out from pointer coordinates instead of elements.',
-    stack: ['Vue 3', 'TanStack', 'TypeScript'],
+    blueprint: monorepo,
   },
   {
     id: 'blog',
@@ -32,7 +29,8 @@ export const projects: Project[] = [
     detail:
       'Refresh tokens change on every use, and replaying an old one ends the session. Likes and rankings live in Redis, so a like costs no database write.',
     stack: ['Next.js', 'NestJS', 'PostgreSQL', 'Redis', 'TanStack Query'],
-    links: [{ label: 'Code', href: 'https://github.com/hoanggghck/Blog' }],
+    repo: 'https://github.com/hoanggghck/Blog',
+    blueprint: blog,
   },
   {
     id: 'ecommerce',
@@ -42,7 +40,8 @@ export const projects: Project[] = [
     detail:
       'Stock, discounts and the order change in one transaction, so two buyers never get the same last item. The tests race eight buyers for three items against a real MongoDB.',
     stack: ['Node.js', 'Express', 'MongoDB'],
-    links: [{ label: 'Code', href: 'https://github.com/hoanggghck/E-commerce-Backend-Application' }],
+    repo: 'https://github.com/hoanggghck/E-commerce-Backend-Application',
+    blueprint: ecommerce,
   },
   {
     id: 'game',
@@ -51,6 +50,8 @@ export const projects: Project[] = [
     summary: 'A 2D pixel cultivation game for the TrimUI Brick Pro handheld.',
     detail: 'A side project in early development, written in Lua with LÖVE.',
     stack: ['Lua', 'LÖVE'],
+    repo: 'https://github.com/hoanggghck/game-tu-tien',
+    blueprint: game,
   },
   {
     id: 'portfolio',
@@ -60,5 +61,7 @@ export const projects: Project[] = [
     detail:
       'The landscape is drawn on a 2D canvas and the disciple is a jointed SVG. There are no image files and no animation library.',
     stack: ['Nuxt', 'TypeScript', 'Tailwind CSS'],
+    repo: 'https://github.com/hoanggghck/portfolio',
+    blueprint: portfolio,
   },
 ]

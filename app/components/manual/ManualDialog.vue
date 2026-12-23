@@ -6,10 +6,16 @@ const project = defineModel<Project | null>({ required: true })
 
 const dialog = useTemplateRef<HTMLDialogElement>('dialog')
 const isOpen = ref(false)
+/** Which two pages lie open. On a small screen all pages follow each other instead. */
+const spread = ref<'overview' | 'architecture'>('overview')
+/** Step of the walk through the code that is lit in the diagram */
+const step = ref(0)
 
 watch(project, async (value) => {
   const el = dialog.value
   if (!value || !el || el.open) return
+  spread.value = 'overview'
+  step.value = 0
   await nextTick()
   el.showModal()
   // Paint the closed book once, so the cover has somewhere to turn from
@@ -23,7 +29,9 @@ async function close() {
   if (!el?.open || !isOpen.value) return
   isOpen.value = false
   await nextTick()
-  await Promise.allSettled(el.getAnimations({ subtree: true }).map((animation) => animation.finished))
+  // Only the turning pages: the flow in the diagram never ends
+  const turning = el.getAnimations({ subtree: true }).filter((animation) => animation instanceof CSSTransition)
+  await Promise.allSettled(turning.map((animation) => animation.finished))
   el.close()
 }
 
@@ -37,7 +45,7 @@ function onClose() {
   <dialog
     ref="dialog"
     class="manual"
-    :class="{ 'manual--open': isOpen }"
+    :class="{ 'manual--open': isOpen, 'manual--turned': isOpen && spread === 'architecture' }"
     aria-labelledby="manual-title"
     @cancel.prevent="close"
     @close="onClose"
@@ -45,7 +53,7 @@ function onClose() {
   >
     <div v-if="project" class="book" :style="{ '--cover': project.cover }">
       <div class="spread">
-        <div class="page page--left">
+        <div class="page page--left page--first">
           <div class="page__inner">
             <h2 id="manual-title" class="text-[clamp(2rem,4.4vw,3rem)] leading-[1.04] font-bold">{{ project.title }}</h2>
             <p class="mt-4 text-lg leading-snug font-semibold">{{ project.summary }}</p>
@@ -59,15 +67,20 @@ function onClose() {
             </svg>
           </div>
         </div>
-        <div class="page page--right">
+        <div class="page page--right page--first">
           <div class="page__inner">
-            <p class="text-lg leading-relaxed">{{ project.detail }}</p>
-            <h3 class="mt-7 text-xl font-bold">Built with</h3>
-            <ul class="mt-2 grid grid-cols-2 gap-x-6">
-              <li v-for="item in project.stack" :key="item" class="border-b border-ink/25 py-1.5">{{ item }}</li>
+            <p class="leading-relaxed">{{ project.detail }}</p>
+            <h3 class="mt-5 text-xl font-bold">Inside the repo</h3>
+            <ul class="mt-2">
+              <li v-for="folder in project.blueprint.folders" :key="folder.path" class="flex flex-wrap items-baseline justify-between gap-x-3 border-b border-ink/20 py-1 leading-snug">
+                <SourcePath :path="folder.path" :repo="project.repo" />
+                <span class="text-[0.9rem]">{{ folder.note }}</span>
+              </li>
             </ul>
-            <div v-if="project.links?.length || project.href" class="mt-auto flex flex-wrap gap-3 pt-7">
+            <p class="mt-3 text-[0.95rem]"><span class="font-semibold">Built with</span> {{ project.stack.join(', ') }}</p>
+            <div class="mt-auto flex flex-wrap gap-2 pt-5">
               <a v-if="project.href" :href="project.href" class="button bg-ink text-mist hover:bg-azurite">Visit</a>
+              <a :href="project.repo" :aria-label="`${project.title}: Code`" class="button border-2 border-ink hover:bg-ink hover:text-mist">Code</a>
               <a
                 v-for="link in project.links"
                 :key="link.href"
@@ -78,9 +91,24 @@ function onClose() {
             </div>
           </div>
         </div>
+        <div class="page page--left page--second">
+          <div class="page__inner page__inner--diagram">
+            <h3 class="text-xl font-bold">Architecture</h3>
+            <ManualDiagram v-model:step="step" :blueprint="project.blueprint" :title="project.title" class="my-auto" />
+          </div>
+        </div>
+        <div class="page page--right page--second">
+          <div class="page__inner">
+            <ManualWalk v-model:step="step" :walk="project.blueprint.walk" :repo="project.repo" />
+          </div>
+        </div>
       </div>
       <div class="front" aria-hidden="true">
         <ManualCover :title="project.title" :color="project.cover" />
+      </div>
+      <div class="tabs">
+        <button type="button" class="tab" :aria-pressed="spread === 'overview'" @click="spread = 'overview'">Overview</button>
+        <button type="button" class="tab" :aria-pressed="spread === 'architecture'" @click="spread = 'architecture'">Architecture</button>
       </div>
       <button type="button" autofocus class="close" aria-label="Close the manual" @click="close">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.500Q12 11 19 19M19 5Q12 12 5 19" fill="none" stroke="currentColor" stroke-width="2.800" stroke-linecap="round" /></svg>
@@ -137,6 +165,12 @@ function onClose() {
   border-radius: 3px;
 }
 
+.spread,
+.page__inner {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(18 50 58 / 0.4) transparent;
+}
+
 /* Old rice paper: browner at the edges, with a few stains */
 .page {
   padding: 0.8rem;
@@ -162,6 +196,27 @@ function onClose() {
   width: 100%;
   margin-top: auto;
   padding-top: 1.5rem;
+}
+
+.page__inner--diagram {
+  gap: 0.5rem;
+  padding: 1rem;
+}
+
+/* Pages follow each other here, so the diagram stays in view while its steps go by */
+@media (max-width: 55.99rem) and (min-height: 44rem) {
+  .page--second.page--left {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    padding-bottom: 0.4rem;
+    box-shadow: 0 0.6rem 0.8rem -0.6rem rgb(70 42 12 / 0.5);
+  }
+}
+
+/* Paper markers at the edge of the book. Only needed where pages turn. */
+.tabs {
+  display: none;
 }
 
 .front {
@@ -224,9 +279,13 @@ function onClose() {
     border: 0;
   }
 
+  /* Both spreads lie in the same place. The first right page and the second left page are one leaf. */
   .page {
+    grid-row: 1;
     min-height: 0;
     border: 0.5rem solid var(--cover);
+    backface-visibility: hidden;
+    transition: transform var(--turn);
   }
 
   .page__inner {
@@ -237,23 +296,81 @@ function onClose() {
   }
 
   .page--left {
+    grid-column: 1;
     border-right: 0;
     border-radius: 4px 0 0 4px;
     box-shadow: inset -2.6rem 0 2rem -1.9rem rgb(70 42 12 / 0.5);
-    backface-visibility: hidden;
     transform: perspective(2400px) rotateY(180deg);
     transform-origin: 100% 50%;
-    transition: transform var(--turn);
   }
 
-  .manual--open .page--left {
+  .manual--open .page--left.page--first,
+  .manual--turned .page--left.page--second {
     transform: perspective(2400px);
   }
 
   .page--right {
+    grid-column: 2;
     border-left: 0;
     border-radius: 0 4px 4px 0;
     box-shadow: inset 2.6rem 0 2rem -1.9rem rgb(70 42 12 / 0.5);
+    transform: perspective(2400px);
+    transform-origin: 0 50%;
+  }
+
+  .page--right.page--first {
+    z-index: 1;
+  }
+
+  .manual--turned .page--right.page--first {
+    transform: perspective(2400px) rotateY(-180deg);
+  }
+
+  /* Pages that are not open cannot be reached with the keyboard. They go once the leaf has landed. */
+  .manual:not(.manual--turned) .page--second,
+  .manual--turned .page--first {
+    visibility: hidden;
+    transition: transform var(--turn), visibility 0s 0.85s;
+  }
+
+  .front {
+    z-index: 2;
+  }
+
+  .tabs {
+    position: absolute;
+    top: 3.75rem;
+    left: 100%;
+    display: grid;
+    gap: 0.5rem;
+  }
+
+  .tab {
+    padding: 0.9rem 0.45rem 0.9rem 0.4rem;
+    border: 2px solid var(--color-ink);
+    border-left: 0;
+    border-radius: 0 6px 6px 0;
+    background: #d3bd8e;
+    font-family: var(--font-display);
+    font-size: 1.1rem;
+    font-weight: 700;
+    line-height: 1.2;
+    writing-mode: vertical-rl;
+    cursor: pointer;
+    transition: background-color 0.2s, padding 0.2s;
+  }
+
+  .tab:hover {
+    background: var(--color-moon);
+  }
+
+  .tab[aria-pressed='true'] {
+    padding-left: 0.8rem;
+    background: #f4ead2;
+  }
+
+  .tab:focus-visible {
+    outline-color: var(--color-moon);
   }
 
   .front {
